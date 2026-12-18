@@ -62,17 +62,18 @@ Page({
   },
   shareProject() {
     const { totalText, budgetText, remainingText, count, categories, bills, over } = this.data
-    const h = 700 + Math.max(1, categories.length) * 48 + bills.reduce((s, b) => s + (b.note ? 112 : 88), 0)
+    const h = 724 + Math.max(1, categories.length) * 48 + bills.reduce((s, b) => s + (b.note ? 112 : 88), 0)
+    const fmtAmt = b => (b.isIgnored ? `¥${S.money(b.amount, 1)}` : `${b.isIncome ? '+' : '-'}¥${S.money(b.amount, 1)}`)
     this.expImg('导出账单图片', '含专项汇总与明细并保存到相册。', '导出', h, '', ({ M, CW, t, clip, hr, lr }) => {
-      t('阶段净支出', M, 194, 22, 1); t(`¥${totalText}`, M, 240, 54)
-      ;[['预算', budgetText], [over ? '已超支' : '剩余', remainingText], ['账单', `${count} 笔`]].forEach(([k, v], i) => { t(k, M + CW / 3 * i, 292, 20, 2); t(v, M + CW / 3 * i, 326, 25, i === 1 ? (over ? 5 : 4) : 3) })
-      let y = 390; hr(y); t('分类构成', M, y + 42, 28); y += 76
+      t('阶段净支出', M, 194, 22, 1); t(`¥${totalText}`, M, 258, 54)
+      ;[['预算', budgetText], [over ? '已超支' : '剩余', remainingText], ['账单', `${count} 笔`]].forEach(([k, v], i) => { t(k, M + CW / 3 * i, 314, 20, 2); t(v, M + CW / 3 * i, 348, 25, i === 1 ? (over ? 5 : 4) : 3) })
+      let y = 412; hr(y); t('分类构成', M, y + 42, 28); y += 76
       if (!categories.length) { t('暂无分类支出', M, y, 22, 2); y += 48 }
       categories.forEach(c => { lr(`${c.icon} ${c.name}`, `¥${c.amountText} · ${c.percent}%`, y, 23, 3, 3); y += 48 })
       hr(y); t('账单明细', M, y + 44, 28); y += 82
       if (!bills.length) t('暂无账单', M, y, 22, 2)
       bills.forEach(b => {
-        lr(clip(b.merchant || '未知商户', CW - 190, 25), b.amountText, y, 25, 0, b.isIncome ? 4 : 5)
+        lr(clip(b.merchant || '未知商户', CW - 210, 25), fmtAmt(b), y, 25, 0, b.isIgnored ? 2 : (b.isIncome ? 4 : 5))
         t(`${b.date} · ${b.category} · ${b.type || '支出'}`, M, y + 34, 20, 1)
         if (b.note) t(clip(`备注：${b.note}`, CW, 20), M, y + 64, 20, 1)
         y += b.note ? 112 : 88; hr(y - 22, '#edf0f4')
@@ -149,12 +150,33 @@ Page({
   linkSrc(e) {
     const b = this.data.src.find(x => x.id === e.currentTarget.dataset.id)
     if (!b) return S.toast('账单不存在')
+    const doLink = extras => {
+      const linkOne = item => {
+        const d = item.date.slice(0, 10), p = S.getProject(this.id)
+        if (p && (d < p.start || d > p.end)) S.updateProject(this.id, { start: d < p.start ? d : p.start, end: d > p.end ? d : p.end })
+        const r = S.linkBillToProject(item.id, this.id)
+        if (r.ok && p && (p.excludedBillIds || []).includes(item.id)) S.updateProject(this.id, { excludedBillIds: p.excludedBillIds.filter(id => id !== item.id) })
+        return r
+      }
+      const r = linkOne(b)
+      let extraOk = 0
+      if (r.ok) (extras || []).forEach(rf => { if (linkOne(rf).ok) extraOk++ })
+      S.toast(r.ok ? (extraOk ? `已导入专项（含 ${extraOk} 笔关联退款）` : '已导入专项') : r.message)
+      this.load(); this.openSrc()
+    }
     const run = () => {
-      const d = b.date.slice(0, 10), p = this.data.p
-      if (d < p.start || d > p.end) S.updateProject(this.id, { start: d < p.start ? d : p.start, end: d > p.end ? d : p.end })
-      const r = S.linkBillToProject(b.id, this.id)
-      if (r.ok && (p.excludedBillIds || []).includes(b.id)) S.updateProject(this.id, { excludedBillIds: p.excludedBillIds.filter(id => id !== b.id) })
-      S.toast(r.ok ? '已导入专项' : r.message); this.load(); this.openSrc()
+      const refs = S.findRelatedRefunds(b)
+      if (refs.length) {
+        const sum = refs.reduce((s, x) => s + Number(x.amount || 0), 0)
+        return wx.showModal({
+          title: '发现关联退款',
+          content: `检测到同商户 ${refs.length} 笔关联退款（共 +¥${S.money(sum, 1)}），是否一并导入专项？`,
+          confirmText: '一并导入',
+          cancelText: '仅导此笔',
+          success: m => doLink(m.confirm ? refs : [])
+        })
+      }
+      doLink([])
     }
     b.oor ? S.confirm('账单不在阶段内', '导入后将自动扩展专项起止日期？', run) : run()
   }

@@ -1,20 +1,28 @@
 const S = require('../../utils/store')
 
 Page(S.withMonth({
-  data: { month: S.getCurrentMonth(), bills: [], all: [], dev: false, cats: ['全部', ...S.categories.map(v => v.name)], cIdx: 0, kw: '', min: '', max: '', stat: '', hasF: false },
+  data: { month: S.getCurrentMonth(), bills: [], all: [], dev: false, hideIgn: true, ignCnt: 0, cats: ['全部', ...S.categories.map(v => v.name)], cIdx: 0, kw: '', min: '', max: '', stat: '', hasF: false },
   onShow() {
-    const g = getApp().globalData, patch = { month: S.getCurrentMonth(), dev: !!S.getSettings().developerMode }
+    const g = getApp().globalData, st = S.getSettings()
+    const patch = { month: S.getCurrentMonth(), dev: !!st.developerMode, hideIgn: st.hideIgnored !== false }
     if (g.filterCategory) { const i = this.data.cats.indexOf(g.filterCategory); if (i >= 0) patch.cIdx = i; g.filterCategory = '' }
     this.setData(patch, () => this.load())
   },
   onF(e) { const k = e.currentTarget.dataset.k; this.setData({ [k]: k === 'cIdx' ? Number(e.detail.value) : e.detail.value }, () => this.flt()) },
   clr() { this.setData({ cIdx: 0, kw: '', min: '', max: '' }, () => this.flt()) },
+  togIgn() {
+    const hideIgn = !this.data.hideIgn
+    S.saveSettings({ hideIgnored: hideIgn })
+    this.setData({ hideIgn }, () => this.flt())
+  },
   load() { this.setData({ all: S.monthBills(this.data.month).map(S.formatBill) }, () => this.flt()) },
   flt() {
-    const { cats, cIdx, kw, min, max, all } = this.data, cat = cats[cIdx], q = kw.trim().toLowerCase()
+    const { cats, cIdx, kw, min, max, all, hideIgn } = this.data, cat = cats[cIdx], q = kw.trim().toLowerCase()
     const lo = min === '' || !Number.isFinite(Number(min)) ? 0 : Number(min), hi = max === '' || !Number.isFinite(Number(max)) ? Infinity : Number(max)
-    const bills = all.filter(b => (cat === '全部' || b.category === cat) && (!q || `${b.merchant} ${b.category} ${b.type} ${b.note || ''}`.toLowerCase().includes(q)) && Number(b.amount) >= lo && Number(b.amount) <= hi)
-    this.setData({ bills, stat: `共 ${bills.length} 笔 · ${S.flowText(bills)}`, hasF: !!(cIdx || q || min !== '' || max !== '') })
+    const matched = all.filter(b => (cat === '全部' || b.category === cat) && (!q || `${b.merchant} ${b.category} ${b.type} ${b.note || ''}`.toLowerCase().includes(q)) && Number(b.amount) >= lo && Number(b.amount) <= hi)
+    const ignCnt = matched.filter(b => b.isIgnored).length
+    const bills = hideIgn ? matched.filter(b => !b.isIgnored) : matched
+    this.setData({ bills, ignCnt, stat: `共 ${bills.length} 笔 · ${S.flowText(bills)}`, hasF: !!(cIdx || q || min !== '' || max !== '') })
   },
   add() { wx.navigateTo({ url: `/pages/edit/edit?month=${encodeURIComponent(this.data.month)}` }) },
   op(e) {
@@ -49,6 +57,36 @@ Page(S.withMonth({
     if (!b) return S.toast('账单不存在')
     const d = b.date.slice(0, 10), ps = S.getProjects().filter(p => d >= p.start && d <= p.end && (S.projectMode(p) !== 'category' || p.category === b.category))
     if (!ps.length) return S.toast('没有匹配的专项')
-    wx.showActionSheet({ itemList: ps.map(p => p.name), success: res => { const r = S.linkBillToProject(id, ps[res.tapIndex].id); S.toast(r.ok ? '已移动到专项' : r.message); this.load() } })
+    wx.showActionSheet({
+      itemList: ps.map(p => p.name),
+      success: res => {
+        const p = ps[res.tapIndex]
+        const moveList = extras => {
+          const r = S.linkBillToProject(id, p.id)
+          if (!r.ok) { S.toast(r.message); return this.load() }
+          let extraOk = 0
+          ;(extras || []).forEach(rf => {
+            const rd = String(rf.date).slice(0, 10)
+            const cur = S.getProject(p.id)
+            if (cur && (rd < cur.start || rd > cur.end)) S.updateProject(p.id, { start: rd < cur.start ? rd : cur.start, end: rd > cur.end ? rd : cur.end })
+            if (S.linkBillToProject(rf.id, p.id).ok) extraOk++
+          })
+          S.toast(extraOk ? `已移入专项（含 ${extraOk} 笔关联退款）` : '已移动到专项')
+          this.load()
+        }
+        const refs = S.findRelatedRefunds(b)
+        if (refs.length) {
+          const sum = refs.reduce((s, x) => s + Number(x.amount || 0), 0)
+          return wx.showModal({
+            title: '发现关联退款',
+            content: `检测到同商户 ${refs.length} 笔关联退款（共 +¥${S.money(sum, 1)}），是否一并移入「${p.name}」？`,
+            confirmText: '一并移入',
+            cancelText: '仅移此笔',
+            success: m => moveList(m.confirm ? refs : [])
+          })
+        }
+        moveList([])
+      }
+    })
   }
 }))

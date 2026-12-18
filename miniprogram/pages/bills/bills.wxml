@@ -1,11 +1,14 @@
 <import src="/templates.wxml"/>
-<view class="page tab-top">
+<view class="page tab-top bpage">
   <view class="bet mb"><template is="monthBar" data="{{month}}"/><picker mode="selector" range="{{cats}}" value="{{cIdx}}" data-k="cIdx" bindchange="onF"><view class="pill">{{cats[cIdx]}} ⌄</view></picker></view>
   <view class="card fbox">
     <view class="frow"><input value="{{kw}}" placeholder="搜索商户、备注或分类" data-k="kw" bindinput="onF" /><text wx:if="{{hasF}}" class="pri rst" bindtap="clr">重置</text></view>
     <view class="frow"><input type="digit" value="{{min}}" placeholder="最低金额" data-k="min" bindinput="onF" /><text class="muted">至</text><input type="digit" value="{{max}}" placeholder="最高金额" data-k="max" bindinput="onF" /></view>
   </view>
-  <view class="sub stat">{{stat}}</view>
+  <view class="bet sbar">
+    <view class="sub stat">{{stat}}</view>
+    <text wx:if="{{ignCnt}}" class="pri igntog" bindtap="togIgn">{{hideIgn?'显示不计入('+ignCnt+')':'隐藏不计入'}}</text>
+  </view>
   <view class="card lst">
     <view wx:for="{{bills}}" wx:key="id" class="row" bindtap="op" bindlongpress="op" data-id="{{item.id}}"><template is="billItem" data="{{...item}}"/></view>
     <view wx:if="{{!bills.length}}" class="empty">暂无符合条件的账单</view>

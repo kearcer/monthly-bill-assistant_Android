@@ -102,6 +102,12 @@ function classifyRow(row) {
     category = '房贷'
     excludeBudget = true
     note = cleanRemark && cleanRemark !== merchant ? cleanRemark : '房贷批扣'
+  } else if (/^\d{12,22}$/.test(rawMerchant)) {
+    const tail = rawMerchant.slice(-4)
+    merchant = `${channel ? channel.replace(/银行$/, '') : '银行卡'}转支(尾号${tail})`
+    category = '转账'
+    if (type === '支出' && amt >= 1000) excludeBudget = true
+    note = `对方账号 ${rawMerchant}`
   } else if (type === '收入' && /公积金/i.test(full)) {
     merchant = '公积金提取'
     category = '其他'
@@ -370,19 +376,28 @@ function parseBankPdfPayload(payloadStr) {
 }
 
 function buildUnknownClassifyPrompt(bills) {
-  const seen = new Set(), items = []
+  const groups = {}
   bills.forEach(b => {
     if (b.category !== '其他' || b.type === '收入' || b.type === '不计入') return
     const key = S.normRuleKey(b.rawMerchant || b.merchant)
-    if (!key || seen.has(key)) return
-    seen.add(key)
-    items.push(b.merchant)
+    if (!key) return
+    const amt = Number(b.amount || 0)
+    if (!groups[key]) groups[key] = { merchant: b.merchant, count: 0, max: 0, min: Infinity }
+    groups[key].count++
+    if (amt > groups[key].max) groups[key].max = amt
+    if (amt < groups[key].min) groups[key].min = amt
   })
-  if (!items.length) return null
+  const list = Object.values(groups)
+  if (!list.length) return null
+  const items = list.map(g => {
+    const tier = g.max < 50 ? '小额(<50元)' : g.max < 500 ? '中额(50-500元)' : '大额(≥500元)'
+    const freq = g.count >= 3 ? '高频' : ''
+    return { merchant: g.merchant, hint: `${freq}${tier}` }
+  })
   const cats = S.categories.map(c => c.name).join('/')
   return {
     count: items.length,
-    prompt: `你是账单分类助手。请把下面这些商户名称（不含任何金额/卡号/隐私）逐个分类，可选分类仅限：${cats}。\n只输出一个 JSON 对象，key 为原商户名，value 为分类名（如想同时起简短易读别名，可写 {"category":"餐饮","alias":"简称"}）。\n商户清单：\n${JSON.stringify(items)}`
+    prompt: `你是账单分类助手。请把下面这些商户逐个分类（仅含商户名和粗粒度金额区间，不含具体金额/日期/卡号），可选分类仅限：${cats}。\n【重要提示】国内支付宝/微信里 50 元以下的个人姓名通常是早餐摊、便利店、面馆、菜摊、停车等个体小店消费（优先归餐饮/购物/交通/其他），请勿一见到人名就归为「转账」；仅大额或明确个人往来才归「转账」。\n只输出单个合法 JSON 对象，key 为原 merchant，value 为分类名（如需同时起简短别名，可写 {"category":"交通","alias":"简称"}）。\n商户清单：\n${JSON.stringify(items)}`
   }
 }
 

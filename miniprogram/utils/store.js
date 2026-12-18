@@ -182,6 +182,21 @@ function restoreBill(id) {
   const { deletedAt, mergedInto, ...rest } = b
   saveB([rest, ...getBills()]); saveT(tr.filter(x => x.id !== id)); return { ok: true }
 }
+function findRelatedRefunds(bill) {
+  if (!bill || billType(bill) !== '支出') return []
+  const k = normRuleKey(bill.rawMerchant || bill.merchant)
+  if (!k) return []
+  const toMs = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0 }
+  const t0 = toMs(bill.date), DAY = 86400000
+  return generalBills().filter(x => {
+    if (x.id === bill.id || billType(x) !== '退款') return false
+    const xk = normRuleKey(x.rawMerchant || x.merchant)
+    if (!xk || (xk !== k && !(Math.min(xk.length, k.length) >= 2 && (xk.includes(k) || k.includes(xk))))) return false
+    const gap = toMs(x.date) - t0
+    return gap >= -DAY && gap <= 30 * DAY
+  })
+}
+
 function linkBillToProject(billId, projectId) {
   const bs = getBills(), i = bs.findIndex(b => b.id === billId), b = bs[i]
   if (!b) return no('账单不存在')
@@ -283,4 +298,4 @@ const hasPassword = () => !!wx.getStorageSync(K[2]), setPassword = v => { const 
 const verifyPassword = v => { const s = wx.getStorageSync(K[2]); return !!s && s.digest === hash(v, s.salt) }
 const ensureSeedData = () => { if (wx.getStorageSync(K[1]) === '') saveSettings({ budget: 8000 }) }
 
-module.exports = { BILL_TYPES, categories, catMap, billType, isInc, isRefund, isIgnored, amountText, money, today, nowTime, billKey, dayKey, serialKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, normRuleKey, getRules, saveRules, findRule, saveRule, removeRule, applyRuleToBill, getBugs, addBug, removeBug, clearBugs, formatBugsReport, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }
+module.exports = { BILL_TYPES, categories, catMap, billType, isInc, isRefund, isIgnored, amountText, money, today, nowTime, billKey, dayKey, serialKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, normRuleKey, getRules, saveRules, findRule, saveRule, removeRule, applyRuleToBill, getBugs, addBug, removeBug, clearBugs, formatBugsReport, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, findRelatedRefunds, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }

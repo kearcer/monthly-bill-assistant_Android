@@ -1,5 +1,7 @@
+.bpage{padding-bottom:190rpx}
 .mb{margin-bottom:16rpx}.fbox{padding:6rpx 24rpx;margin-bottom:12rpx}
 .frow{display:flex;align-items:center;gap:16rpx;padding:14rpx 0;border-bottom:1rpx solid #f0f3f7}
 .frow:last-child{border-bottom:0}.frow input{flex:1;font-size:26rpx}.rst{font-size:24rpx;white-space:nowrap}
-.stat{padding:0 8rpx 12rpx}.lst{padding:4rpx 24rpx}
+.sbar{padding:0 8rpx 12rpx;gap:12rpx}.stat{flex:1;margin-top:0}.igntog{font-size:22rpx;font-weight:600;white-space:nowrap}
+.lst{padding:4rpx 24rpx}
 .float{position:fixed;right:36rpx;bottom:150rpx;width:90rpx;height:90rpx;border-radius:50%;background:linear-gradient(135deg,#1677ff,#20c785);color:#fff;font-size:46rpx;box-shadow:0 12rpx 28rpx rgba(22,119,255,.32)}
