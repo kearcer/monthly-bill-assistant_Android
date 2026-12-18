@@ -7,12 +7,50 @@
   </view>
   <view class="card grp"><view wx:for="{{bkOps}}" wx:key="index" class="field" data-fn="{{item[1]}}" bindtap="runBk"><text>{{item[0]}}</text><text class="muted">›</text></view></view>
   <view class="card grp">
+    <view class="field" bindtap="openBugs"><text>记录 Bug / 问题反馈</text><text class="muted">{{bCnt}} 条 ›</text></view>
     <view class="field" bindtap="syncRules"><text>商户自动分类规则</text><text class="muted">{{rCnt}} 条 ›</text></view>
     <view class="field" bindtap="syncTrash"><text>垃圾桶</text><text class="muted">{{tCnt}} 笔 ›</text></view>
     <view class="field err" bindtap="clearData"><text>清空全部账单</text><text>›</text></view>
   </view>
   <view class="card grp"><view class="field dev"><view><view>开发者模式</view><view class="sub">开启后在专项列表直接显示快捷修改按钮</view></view><switch color="#1677ff" checked="{{dev}}" bindchange="toggleDev" /></view></view>
   <view class="tip exp">密码用于阻止他人在应用内查看账单，不加密本地缓存。清理数据或换手机前请先导出备份。</view>
+
+  <view wx:if="{{bVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeBugs">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">记录 Bug / 问题反馈</view>
+      <view class="btabs">
+        <view class="btab {{bTab==='add'?'on':''}}" data-v="add" bindtap="setBugTab">＋ 记录问题</view>
+        <view class="btab {{bTab==='list'?'on':''}}" data-v="list" bindtap="setBugTab">已记列表 ({{bCnt}})</view>
+      </view>
+      <view wx:if="{{bTab==='add'}}">
+        <view class="field bfd"><text>所在页面</text><picker mode="selector" range="{{bPages}}" value="{{bpIdx}}" data-k="bpIdx" bindchange="onBugF"><view class="pri">{{bPages[bpIdx]}} ⌄</view></picker></view>
+        <view class="field bfd"><text>严重程度</text><picker mode="selector" range="{{bSevs}}" value="{{bsIdx}}" data-k="bsIdx" bindchange="onBugF"><view class="pri">{{bSevs[bsIdx]}} ⌄</view></picker></view>
+        <view class="bin"><input value="{{bTitle}}" placeholder="简述问题（例如：某笔账单分类不对）" data-k="bTitle" bindinput="onBugF" maxlength="80" /></view>
+        <textarea class="bta" value="{{bDetail}}" placeholder="选填：复现步骤、具体表现或希望改成什么样" data-k="bDetail" bindinput="onBugF" maxlength="500" />
+        <view class="bgrid"><button bindtap="closeBugs">关闭</button><button class="btn-p" bindtap="saveBug">保存这条问题</button></view>
+      </view>
+      <view wx:else>
+        <scroll-view scroll-y class="tlst">
+          <view wx:for="{{bugs}}" wx:key="id" class="row">
+            <view class="main">
+              <view class="bhead">
+                <text class="tag {{item.severity==='严重'?'warn':(item.severity==='轻微'?'gray':'')}}">{{item.severity}}</text>
+                <text class="tag ok">{{item.page}}</text>
+                <view class="btitle">{{item.title}}</view>
+              </view>
+              <view class="sub">{{item.createdAt}}</view>
+              <view wx:if="{{item.detail}}" class="bdet">{{item.detail}}</view>
+            </view>
+            <button size="mini" class="err" data-id="{{item.id}}" bindtap="deleteBug">删除</button>
+          </view>
+          <view wx:if="{{!bugs.length}}" class="empty">还没有记录问题，点上方「＋ 记录问题」记一条吧</view>
+        </scroll-view>
+        <view class="bgrid"><button class="btn-p" disabled="{{!bugs.length}}" bindtap="copyBugs">一键打包复制</button><button class="btn-s" disabled="{{!bugs.length}}" bindtap="exportBugsTxt">导出反馈 TXT</button></view>
+        <view class="bgrid"><button class="err" disabled="{{!bugs.length}}" bindtap="clearBugs">清空全部</button><button bindtap="closeBugs">关闭</button></view>
+      </view>
+    </view>
+  </view>
+
   <view wx:if="{{rVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeRules">
     <view class="dlg" catchtap="noop">
       <view class="dtitle">商户自动分类规则</view>

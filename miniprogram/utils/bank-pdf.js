@@ -100,6 +100,7 @@ function classifyRow(row) {
   if (/公积金贷/i.test(full)) {
     merchant = '公积金贷款'
     category = '房贷'
+    excludeBudget = true
     note = cleanRemark && cleanRemark !== merchant ? cleanRemark : '房贷批扣'
   } else if (type === '收入' && /公积金/i.test(full)) {
     merchant = '公积金提取'
@@ -122,9 +123,13 @@ function classifyRow(row) {
         if (re.test(full)) { category = cat; break }
       }
     }
-    // 个人姓名大额支出（2-3个汉字且 >=2000）归类为转账，但默认仍计入本月预算，由用户按需决定是否排除
-    if (type === '支出' && category === '其他' && /^[\u4e00-\u9fa5]{2,3}$/.test(merchant) && amt >= 2000) {
-      category = '转账'
+    // 个人姓名大额支出（2-3个汉字且 >=2000）或大额转账（>=1000）默认标为不计预算（可随时一键恢复或移入专项）
+    if (type === '支出') {
+      if (category === '转账' && amt >= 1000) excludeBudget = true
+      if (category === '其他' && /^[\u4e00-\u9fa5]{2,3}$/.test(merchant) && amt >= 2000) {
+        category = '转账'
+        excludeBudget = true
+      }
     }
     if (merchant !== rawMerchant && rawMerchant) note = rawMerchant.slice(0, 60)
   }

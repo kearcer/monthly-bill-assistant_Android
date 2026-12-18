@@ -1,14 +1,72 @@
 const S = require('../../utils/store')
 const dump = () => JSON.stringify(S.exportAllData())
+const BUG_PAGES = ['账单导入', '账单', '首页', '专项账单', '统计分析', '手动记账', '我的', '其他']
+const BUG_SEVS = ['一般', '严重', '轻微']
 
 Page({
-  data: { tVis: false, rVis: false, trash: [], rules: [], rCnt: 0, bkOps: [['复制完整备份', 'expClip'], ['导出备份 TXT', 'expTxt'], ['从剪贴板导入备份', 'impClip'], ['导入备份 TXT', 'impTxt']] },
+  data: {
+    tVis: false, rVis: false, bVis: false, bTab: 'add',
+    trash: [], rules: [], bugs: [], rCnt: 0, bCnt: 0,
+    bPages: BUG_PAGES, bpIdx: 0, bSevs: BUG_SEVS, bsIdx: 0, bTitle: '', bDetail: '',
+    bkOps: [['复制完整备份', 'expClip'], ['导出备份 TXT', 'expTxt'], ['从剪贴板导入备份', 'impClip'], ['导入备份 TXT', 'impTxt']]
+  },
   onShow() {
-    const s = S.getSettings(), rCnt = Object.keys(S.getRules()).length
-    this.setData({ budget: s.budget, dev: !!s.developerMode, hasPwd: S.hasPassword(), tCnt: S.getTrash().length, rCnt })
+    const s = S.getSettings(), rCnt = Object.keys(S.getRules()).length, bCnt = S.getBugs().length
+    this.setData({ budget: s.budget, dev: !!s.developerMode, hasPwd: S.hasPassword(), tCnt: S.getTrash().length, rCnt, bCnt })
   },
   noop() {},
   runBk(e) { this[e.currentTarget.dataset.fn]() },
+
+  /* ---------------- 记录 Bug / 问题反馈 ---------------- */
+  openBugs() {
+    const bugs = S.getBugs()
+    this.setData({ bVis: true, bugs, bCnt: bugs.length, bTab: bugs.length ? 'list' : 'add' })
+  },
+  closeBugs() { this.setData({ bVis: false }) },
+  setBugTab(e) { this.setData({ bTab: e.currentTarget.dataset.v }) },
+  onBugF(e) {
+    const k = e.currentTarget.dataset.k
+    this.setData({ [k]: k === 'bpIdx' || k === 'bsIdx' ? Number(e.detail.value) : (e.detail.value || '') })
+  },
+  saveBug() {
+    const title = this.data.bTitle.trim()
+    if (!title) return S.toast('请先填写问题简述')
+    S.addBug({ page: BUG_PAGES[this.data.bpIdx], severity: BUG_SEVS[this.data.bsIdx], title, detail: this.data.bDetail })
+    const bugs = S.getBugs()
+    this.setData({ bugs, bCnt: bugs.length, bTitle: '', bDetail: '', bTab: 'list' })
+    S.toast('已记录该问题', 'success')
+  },
+  deleteBug(e) {
+    S.removeBug(e.currentTarget.dataset.id)
+    const bugs = S.getBugs()
+    this.setData({ bugs, bCnt: bugs.length })
+    S.toast('已删除')
+  },
+  clearBugs() {
+    if (!this.data.bugs.length) return
+    S.confirm('清空全部问题记录', '确认清空已记录的全部 Bug 吗？', () => {
+      S.clearBugs()
+      this.setData({ bugs: [], bCnt: 0, bTab: 'add' })
+      S.toast('已清空')
+    })
+  },
+  copyBugs() {
+    if (!this.data.bugs.length) return S.toast('还没有记录问题')
+    wx.setClipboardData({ data: S.formatBugsReport(), success: () => S.toast('已打包复制，可直接粘贴发送', 'success') })
+  },
+  exportBugsTxt() {
+    if (!this.data.bugs.length) return S.toast('还没有记录问题')
+    const filePath = `${wx.env.USER_DATA_PATH}/月度账单助手问题反馈_${Date.now()}.txt`
+    wx.getFileSystemManager().writeFile({
+      filePath,
+      data: S.formatBugsReport(),
+      encoding: 'utf8',
+      success: () => (wx.shareFileMessage ? wx.shareFileMessage({ filePath }) : S.alert('已生成反馈文件', filePath)),
+      fail: () => S.alert('导出失败', '请改用「一键打包复制」。')
+    })
+  },
+
+  /* ---------------- 商户记忆规则 ---------------- */
   syncRules() {
     const list = Object.values(S.getRules()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(r => {
       const tags = []
@@ -22,6 +80,8 @@ Page({
   closeRules() { this.setData({ rVis: false }) },
   deleteRule(e) { S.removeRule(e.currentTarget.dataset.key); this.syncRules(); S.toast('已删除规则') },
   clearRules() { if (this.data.rules.length) S.confirm('清空记忆规则', '清空后不会影响已导入的账单，确认吗？', () => { S.saveRules({}); this.syncRules(); S.toast('已清空') }) },
+
+  /* ---------------- 垃圾桶与备份 ---------------- */
   syncTrash() { this.setData({ tVis: true, trash: S.getTrash().map(S.formatBill) }); this.onShow() },
   closeTrash() { this.setData({ tVis: false }) },
   saveBudget(e) { const budget = Number(e.detail.value); if (!Number.isFinite(budget) || budget < 0) return S.toast('预算不能为负数'); S.saveSettings({ budget }); this.setData({ budget }); S.toast('预算已保存', 'success') },

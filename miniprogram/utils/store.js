@@ -1,4 +1,4 @@
-const K = ['mba_bills_v1', 'mba_settings_v1', 'mba_security_v1', 'mba_projects_v1', 'mba_trash_v1', 'mba_rules_v1']
+const K = ['mba_bills_v1', 'mba_settings_v1', 'mba_security_v1', 'mba_projects_v1', 'mba_trash_v1', 'mba_rules_v1', 'mba_bugs_v1']
 const BILL_TYPES = ['支出', '退款', '收入', '不计入']
 const categories = [
   ['餐饮', '餐', '#ff8a2a'],
@@ -121,6 +121,42 @@ function applyRuleToBill(b) {
   return out
 }
 
+/* ---------------- 问题反馈 / Bug 记录 ---------------- */
+const getBugs = () => rd(6, [])
+const saveBugs = ls => wr(6, ls)
+function addBug({ page, severity, title, detail }) {
+  const item = {
+    id: uid(),
+    page: String(page || '其他').slice(0, 20),
+    severity: String(severity || '一般').slice(0, 10),
+    title: String(title || '').trim().slice(0, 80),
+    detail: String(detail || '').trim().slice(0, 500),
+    createdAt: `${today()} ${nowTime()}`
+  }
+  saveBugs([item, ...getBugs()])
+  return item
+}
+const removeBug = id => saveBugs(getBugs().filter(b => b.id !== id))
+const clearBugs = () => { const n = getBugs().length; saveBugs([]); return n }
+function formatBugsReport() {
+  const bugs = getBugs()
+  const sys = typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : {}
+  const header = [
+    `# 月度账单助手 问题反馈包（共 ${bugs.length} 条）`,
+    `- 导出时间：${today()} ${nowTime()}`,
+    `- 运行环境：${sys.system || 'Android'} · 屏幕 ${sys.windowWidth || '-'}x${sys.windowHeight || '-'}`,
+    `- 数据概览（已脱敏，不含明细）：账单 ${getBills().length} 笔 · 专项 ${getProjects().length} 个 · 规则 ${Object.keys(getRules()).length} 条`,
+    ''
+  ]
+  const body = bugs.slice().reverse().map((b, i) => {
+    const lines = [`## ${i + 1}. [${b.severity}][${b.page}] ${b.title}`, `- 记录时间：${b.createdAt}`]
+    if (b.detail) lines.push(`- 详细说明：${b.detail}`)
+    lines.push('')
+    return lines.join('\n')
+  })
+  return header.concat(body).join('\n').trim()
+}
+
 const getBills = () => rd(0, []), saveB = v => wr(0, v), getBill = id => getBills().find(b => b.id === id)
 const getTrash = () => rd(4, []), saveT = v => wr(4, v), generalBills = () => getBills().filter(b => !b.projectId), monthBills = m => generalBills().filter(b => String(b.date).slice(0, 7) === m)
 const addBill = b => saveB([{ type: '支出', ...b, id: uid() }, ...getBills()])
@@ -232,12 +268,13 @@ function projectSummary(p) {
 }
 const getSettings = () => ({ budget: 8000, developerMode: false, ...rd(1, {}) }), saveSettings = v => wr(1, { ...getSettings(), ...v })
 const getCurrentMonth = () => getSettings().currentMonth || today().slice(0, 7), saveCurrentMonth = currentMonth => saveSettings({ currentMonth })
-const exportAllData = () => ({ app: 'monthly-bill-assistant', version: 1, exportedAt: new Date().toISOString(), bills: getBills(), trash: getTrash(), projects: getProjects(), settings: getSettings(), rules: getRules(), security: wx.getStorageSync(K[2]) || null })
+const exportAllData = () => ({ app: 'monthly-bill-assistant', version: 1, exportedAt: new Date().toISOString(), bills: getBills(), trash: getTrash(), projects: getProjects(), settings: getSettings(), rules: getRules(), bugs: getBugs(), security: wx.getStorageSync(K[2]) || null })
 function importAllData(d) {
   if (!d || d.app !== 'monthly-bill-assistant' || !Array.isArray(d.bills)) throw new Error('备份文件格式不正确')
   const bills = d.bills.map((b, i) => ({ ...b, id: b.id || `import_${Date.now()}_${i}` })), projects = Array.isArray(d.projects) ? d.projects : []
   saveB(bills); saveT(Array.isArray(d.trash) ? d.trash : []); wr(3, projects); wr(1, d.settings && typeof d.settings === 'object' ? d.settings : { budget: 8000 })
   saveRules(d.rules && typeof d.rules === 'object' ? d.rules : {})
+  saveBugs(Array.isArray(d.bugs) ? d.bugs : [])
   d.security ? wr(2, d.security) : wx.removeStorageSync(K[2])
   return { bills: bills.length, projects: projects.length }
 }
@@ -246,4 +283,4 @@ const hasPassword = () => !!wx.getStorageSync(K[2]), setPassword = v => { const 
 const verifyPassword = v => { const s = wx.getStorageSync(K[2]); return !!s && s.digest === hash(v, s.salt) }
 const ensureSeedData = () => { if (wx.getStorageSync(K[1]) === '') saveSettings({ budget: 8000 }) }
 
-module.exports = { BILL_TYPES, categories, catMap, billType, isInc, isRefund, isIgnored, amountText, money, today, nowTime, billKey, dayKey, serialKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, normRuleKey, getRules, saveRules, findRule, saveRule, removeRule, applyRuleToBill, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }
+module.exports = { BILL_TYPES, categories, catMap, billType, isInc, isRefund, isIgnored, amountText, money, today, nowTime, billKey, dayKey, serialKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, normRuleKey, getRules, saveRules, findRule, saveRule, removeRule, applyRuleToBill, getBugs, addBug, removeBug, clearBugs, formatBugsReport, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }

@@ -37,7 +37,7 @@ module.exports = async t => {
   await t.shot('full-01-pdf-preview')
 
   const txt1 = await call(`document.querySelector('.pg-import').innerText`)
-  if (!txt1.includes('余额逐笔校验通过') || !txt1.includes('饿了么') || !txt1.includes('Steam') || !txt1.includes('公积金贷款') || !txt1.includes('王虎') || txt1.includes('1688') || !txt1.includes('默认已计入本月预算') || !txt1.includes('检测到 1 组原路退单')) {
+  if (!txt1.includes('余额逐笔校验通过') || !txt1.includes('饿了么') || !txt1.includes('Steam') || !txt1.includes('公积金贷款') || !txt1.includes('王虎') || txt1.includes('1688') || !txt1.includes('已将 2 笔房贷/大额转账标为不计预算') || !txt1.includes('检测到 1 组原路退单')) {
     throw new Error('PDF preview missing expected items: ' + txt1)
   }
 
@@ -63,6 +63,23 @@ module.exports = async t => {
   await t.shot('full-05-rules-modal')
   const rTxt = await call(`document.querySelector('.pg-profile').innerText`)
   if (!rTxt.includes('周溪溪') || !rTxt.includes('通勤停车')) throw new Error('Rule not saved: ' + rTxt)
+  await t.clickText('关闭'); await t.sleep(200)
+
+  // 5.5 验证「我的 → 记录 Bug / 问题反馈」多条记录 + 打包报告
+  await t.clickText('记录 Bug / 问题反馈'); await t.sleep(300)
+  await t.shot('full-05b-bug-add')
+  await t.type('.bin input', 'PDF某商户分类不准')
+  await t.type('.bta', '农行导入时希望自动归到交通')
+  await t.clickText('保存这条问题'); await t.sleep(300)
+  await t.clickText('＋ 记录问题'); await t.sleep(200)
+  await t.type('.bin input', '希望首页趋势图支持周视图')
+  await t.clickText('保存这条问题'); await t.sleep(300)
+  await t.shot('full-05c-bug-list')
+  const bugTxt = await call(`document.querySelector('.pg-profile').innerText`)
+  if (!bugTxt.includes('已记列表 (2)') || !bugTxt.includes('PDF某商户分类不准') || !bugTxt.includes('希望首页趋势图支持周视图')) {
+    throw new Error('Bug recorder failed: ' + bugTxt)
+  }
+  await t.clickText('一键打包复制'); await t.sleep(200)
   await t.clickText('关闭'); await t.sleep(200)
 
   // 6. 验证「账单」页默认（关闭开发者模式）即可看到「修改账单」入口
