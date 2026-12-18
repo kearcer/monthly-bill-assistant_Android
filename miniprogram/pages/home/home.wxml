@@ -1,0 +1,32 @@
+<import src="/templates.wxml"/>
+<view class="page">
+  <view class="nav-space"></view>
+  <view class="hero"><view class="title">月度账单助手</view><template is="monthBar" data="{{month, label: mLabel, cls: 'hm'}}"/></view>
+  <view class="card fc">
+    <template is="fHead" data="{{k:'summary',t:'月度概览',on:sec.summary}}"/>
+    <view wx:if="{{sec.summary}}" class="fb">
+      <view class="sg"><view><view class="sub">本月净支出</view><view class="big">¥{{totalText}}</view><view wx:if="{{incTxt}}" class="sub inc">含收入 +¥{{incTxt}}</view></view><view class="met"><view class="sub">预算</view><view>{{budgetText}}</view></view><view class="met"><view class="sub">{{over?'已超支':'剩余'}}</view><view class="{{over?'err':'inc'}}">{{remainingText}}</view></view></view>
+      <view class="track mt"><view class="fill {{over?'over':''}}" style="width:{{progress}}%"></view></view>
+      <view class="sub {{over?'err':''}}">预算使用 {{rawPct}}%，{{hint}}</view>
+    </view>
+  </view>
+  <view class="card fc">
+    <template is="fHead" data="{{k:'actions',t:'快捷操作',on:sec.actions}}"/>
+    <view wx:if="{{sec.actions}}" class="fb ag"><view wx:for="{{acts}}" wx:key="index" class="act" data-url="{{item[3]}}" data-tab="{{item[4]||''}}" bindtap="nav"><view class="ai ctr {{item[2]}}">{{item[0]}}</view><text>{{item[1]}}</text></view></view>
+  </view>
+  <view class="card fc">
+    <template is="fHead" data="{{k:'categories',t:'分类支出概览',on:sec.categories,lk:'全部 ›',u:'/pages/analysis/analysis'}}"/>
+    <view wx:if="{{sec.categories}}" class="fb">
+      <view wx:if="{{cats.length}}" class="crow"><view wx:for="{{cats}}" wx:key="name" class="ci" data-name="{{item.name}}" bindtap="goCategory"><view class="dot ctr cd" style="background:{{item.color}}">{{item.icon}}</view><view>{{item.name}}</view><view class="cm">¥{{item.amountText}}</view><view style="color:{{item.color}}">{{item.percent}}%</view></view></view>
+      <view wx:else class="empty sm">这个月还没有账单</view>
+    </view>
+  </view>
+  <view class="card fc">
+    <template is="fHead" data="{{k:'trend',t:'本月支出趋势',on:sec.trend,lk:selBar||'点柱看明细'}}"/>
+    <view wx:if="{{sec.trend}}" class="fb bars"><view wx:for="{{bars}}" wx:key="day" class="bw" data-day="{{item.day}}" bindtap="selectBar"><view class="bar" style="height:{{item.height}}%"></view><text>{{item.label}}</text></view></view>
+  </view>
+  <view class="card fc">
+    <template is="fHead" data="{{k:'recent',t:'最近账单',on:sec.recent,lk:'全部 ›',u:'/pages/bills/bills'}}"/>
+    <view wx:if="{{sec.recent}}" class="fb"><view wx:for="{{recent}}" wx:key="id" class="row" data-url="/pages/bills/bills" data-tab="1" bindtap="nav"><template is="billItem" data="{{...item}}"/></view><view wx:if="{{!recent.length}}" class="empty sm">AI 导入或手动记下第一笔吧</view></view>
+  </view>
+</view>

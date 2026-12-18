@@ -1,0 +1,33 @@
+<import src="/templates.wxml"/>
+<view class="page pt">
+  <view class="muted intro">把{{scope}}的账单截图连同提示词交给外部 AI，再粘贴返回的 JSON 到这里。</view>
+  <view class="bgrid"><button class="btn-s" bindtap="copyP">一键复制提示词</button><button bindtap="toggleP">查看完整提示词</button></view>
+  <view wx:if="{{!bills.length}}" class="card panel">
+    <textarea class="jbox" value="{{text}}" bindinput="onTxt" placeholder="粘贴 AI 返回的 JSON；长文本可用 TXT 导入" maxlength="200000" />
+    <view class="sub">当前约 {{len}} 字 · 截断时请保存 UTF-8 TXT 导入</view>
+    <view class="bgrid g3"><button bindtap="paste">粘贴</button><button bindtap="importTxt">导入TXT</button><button class="btn-p" bindtap="parse">解析预览</button></view>
+  </view>
+  <view wx:else class="card panel">
+    <view class="bet mb"><text class="st">待导入 {{bills.length}} 笔</text><text class="sub">{{stat}}</text></view>
+    <view wx:if="{{skip}}" class="dtip">已自动跳过 {{skip}} 笔重复账单</view>
+    <view wx:for="{{bills}}" wx:key="index" class="row"><template is="billItem" data="{{...item}}"/><view class="err dx" bindtap="remove" data-index="{{index}}">×</view></view>
+    <view class="bgrid"><button bindtap="reset">重新粘贴</button><button class="btn-p" bindtap="save">确认导入</button></view>
+  </view>
+  <view wx:if="{{dVis}}" class="mask ctr cmask" catchtouchmove="noop">
+    <view class="dlg">
+      <view class="dtitle">确认低精度日期</view>
+      <view class="sub">以下账单缺少具体时分秒，可勾选或直接全部导入。</view>
+      <view class="sact"><text class="pri" data-on="1" bindtap="selPage">本页全选</text><text class="pri" data-on="0" bindtap="selPage">本页取消</text></view>
+      <scroll-view scroll-y class="clst"><checkbox-group wx:for="{{viewDays}}" wx:key="si" data-index="{{item.ci}}" bindchange="togDay"><label class="row"><checkbox value="1" checked="{{item.ok}}" color="#1677ff" /><view class="main"><view>{{item.merchant}} · {{item.amountText}} <text wx:if="{{item.dup}}" class="tag warn">疑似重复</text></view><view class="sub">{{item.date}} · {{item.category}}</view></view></label></checkbox-group></scroll-view>
+      <view wx:if="{{pages>1}}" class="pg"><button size="mini" data-step="-1" bindtap="stepPage">上一页</button><text>{{page+1}}/{{pages}}</text><button size="mini" data-step="1" bindtap="stepPage">下一页</button></view>
+      <view class="bgrid g3"><button data-skip="1" bindtap="applyDays">全部跳过</button><button bindtap="applyDays">导入已选</button><button class="btn-p" bindtap="importAllDays">全部导入</button></view>
+    </view>
+  </view>
+  <view wx:if="{{pVis}}" class="mask ctr" catchtouchmove="noop" bindtap="toggleP">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">AI 识别提示词</view>
+      <scroll-view scroll-y class="ptxt"><text selectable>{{prompt}}</text></scroll-view>
+      <view class="bgrid"><button bindtap="toggleP">关闭</button><button class="btn-p" bindtap="copyP">复制提示词</button></view>
+    </view>
+  </view>
+</view>

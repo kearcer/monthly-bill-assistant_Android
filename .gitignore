@@ -1,0 +1,5 @@
+build/
+dist/
+keystore/
+assets/www/
+*.log

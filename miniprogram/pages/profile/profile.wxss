@@ -1,0 +1,3 @@
+.prv{gap:22rpx;margin-top:0}.shd{width:86rpx;height:86rpx;border-radius:26rpx;background:linear-gradient(135deg,#1677ff,#22c983);color:#fff;font-size:50rpx}
+.grp{margin-top:18rpx;padding:0 26rpx}.dev{padding:14rpx 0}.exp{text-align:left;line-height:1.75;padding:6rpx 10rpx 16rpx}
+.tbar{display:flex;justify-content:flex-end;margin-bottom:10rpx}.tlst{max-height:54vh;margin-bottom:14rpx}.tops{gap:10rpx;flex-shrink:0}

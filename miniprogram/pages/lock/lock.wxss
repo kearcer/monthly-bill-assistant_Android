@@ -1,0 +1,4 @@
+.lp{min-height:100vh;box-sizing:border-box;padding:150rpx 60rpx;background:radial-gradient(circle at top,#dcecff,#f4f7fc 55%);text-align:center}
+.lico{width:120rpx;height:120rpx;border-radius:34rpx;margin:0 auto 28rpx;background:linear-gradient(135deg,#1677ff,#23c988);color:#fff;font-size:72rpx;box-shadow:0 16rpx 40rpx rgba(22,119,255,.28)}
+.pbox{display:flex;align-items:center;background:#fff;border:1rpx solid #dfe7f3;border-radius:22rpx;margin-top:30rpx;padding:20rpx 22rpx}.pbox input{flex:1;text-align:left}
+.eye{font-size:24rpx;padding-left:14rpx}.sub-btn{margin-top:32rpx}

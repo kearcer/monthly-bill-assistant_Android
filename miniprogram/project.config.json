@@ -1,0 +1,8 @@
+{
+  "description": "月度账单助手",
+  "packOptions": { "ignore": [] },
+  "setting": { "es6": true, "enhance": true, "minified": true },
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "monthly-bill-assistant"
+}

@@ -1,0 +1,41 @@
+<import src="/templates.wxml"/>
+<view class="page pt {{mg?'mg':''}}" wx:if="{{p}}">
+  <view class="hd">
+    <view class="title">{{p.name}}</view>
+    <view class="per sub"><picker mode="date" value="{{p.start}}" end="{{p.end}}" data-f="start" bindchange="chDate"><text class="pri">{{p.start}} ⌄</text></picker><text>至</text><picker mode="date" value="{{p.end}}" start="{{p.start}}" data-f="end" bindchange="chDate"><text class="pri">{{p.end}} ⌄</text></picker><text>· {{mode}}</text></view>
+  </view>
+  <view class="card panel">
+    <view class="sub">阶段净支出</view><view class="tot">¥{{totalText}}</view>
+    <view class="met"><view><view class="sub">预算</view><view>{{budgetText}}</view></view><view><view class="sub">{{over?'已超支':'剩余'}}</view><view class="{{over?'err':'inc'}}">{{remainingText}}</view></view><view><view class="sub">账单</view><view>{{count}} 笔</view></view></view>
+    <view class="track mt"><view class="fill {{over?'over':''}}" style="width:{{progress}}%"></view></view><view class="sub {{over?'err':''}}">{{used}}</view>
+  </view>
+  <view class="acts"><button data-url="/pages/edit/edit?projectId=" bindtap="nav">＋ 记账</button><button bindtap="openSrc">选总账</button><button class="btn-p" data-url="/pages/import/import?projectId=" bindtap="nav">↥ AI导入</button><button bindtap="shareProject" disabled="{{busy}}">{{busy?'生成中':'↗ 长图'}}</button></view>
+  <view class="card panel"><view class="st">分类构成</view><template is="catBars" data="{{categories, empty: '暂无支出'}}"/></view>
+  <view class="card panel">
+    <view class="bet"><view class="st">账单明细</view><view class="flex ops"><text wx:if="{{bills.length}}" class="pri lnk" bindtap="togMg">{{mg?'退出':'整理'}}</text><picker mode="selector" range="{{sorts}}" value="{{sIdx}}" disabled="{{mg}}" bindchange="chSort"><text class="pri lnk">{{sorts[sIdx]}} ⌄</text></picker></view></view>
+    <view wx:for="{{bills}}" wx:key="id" class="row {{item.on?'sel':''}}" data-id="{{item.id}}" bindtap="opBill" bindlongpress="startMg">
+      <view wx:if="{{mg}}" class="sdot ctr">{{item.on?'✓':''}}</view><view wx:else class="dot ctr" style="background:{{item.color}}">{{item.icon}}</view>
+      <template is="bMain" data="{{...item}}"/>
+      <view class="rt"><view class="amt {{item.isIncome?'inc':''}}">{{item.amountText}}</view><text wx:if="{{dev&&!mg}}" class="pri eb" data-id="{{item.id}}" catchtap="editBill">修改</text></view>
+      <view wx:if="{{mg&&sIdx===0}}" class="flex ord"><text class="ob ctr" data-id="{{item.id}}" data-step="-1" catchtap="mvBill">↑</text><text class="ob ctr" data-id="{{item.id}}" data-step="1" catchtap="mvBill">↓</text></view>
+    </view>
+    <view wx:if="{{!bills.length}}" class="empty">暂无账单</view>
+    <view wx:if="{{bills.length}}" class="tip">{{mg?(sIdx===0?'点击勾选，箭头调序':'点击勾选（自定义顺序可调序）'):'点击操作，长按或点“整理”批量管理'}}</view>
+  </view>
+  <view wx:if="{{imp}}" class="mask ctr" catchtouchmove="noop" bindtap="closeSrc">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">从总账选择</view>
+      <view class="flex stls"><picker mode="selector" range="{{cats}}" value="{{cIdx}}" data-k="cIdx" bindchange="onSrcF"><view class="pill">{{cats[cIdx]}} ⌄</view></picker><input value="{{kw}}" placeholder="搜索商户、日期、金额或备注" data-k="kw" bindinput="onSrcF" /></view>
+      <scroll-view scroll-y class="slst">
+        <view wx:for="{{vis}}" wx:key="id" class="row"><template is="bMain" data="{{...item}}"/><view class="rt"><view class="amt {{item.isIncome?'inc':''}}">{{item.amountText}}</view><button size="mini" class="ib" data-id="{{item.id}}" bindtap="linkSrc">导入</button></view></view>
+        <view wx:if="{{!vis.length}}" class="empty">没有符合条件的总账单</view>
+      </scroll-view>
+      <button bindtap="closeSrc">关闭</button>
+    </view>
+  </view>
+  <view wx:if="{{mg}}" class="bbar">
+    <view class="bet bh"><view class="flex ops"><text>已选 {{sel.length}} 笔</text><text class="pri lnk" bindtap="selAll">{{sel.length===bills.length?'全不选':'全选'}}</text></view><view class="flex ops"><text wx:if="{{dev&&sel.length===1}}" class="pri lnk" bindtap="bEdit">修改</text><text class="pri lnk" bindtap="togMg">完成</text></view></view>
+    <view class="bgrid g3 bb"><button bindtap="bRestore" disabled="{{!sel.length}}">↩ 还原</button><button bindtap="bMerge" disabled="{{sel.length<2}}">合并</button><button class="err" bindtap="bDel" disabled="{{!sel.length}}">删除</button></view>
+  </view>
+  <canvas canvas-id="cv" class="cv" style="width:{{cw}}px;height:{{ch}}px"></canvas>
+</view>

@@ -1,0 +1,22 @@
+<view class="page pt">
+  <view class="bet hd"><view><view class="title">专项支出</view><view class="sub">装修、旅行或指定分类的阶段统计</view></view><button class="btn-p add" bindtap="openNew">＋ 新建</button></view>
+  <view wx:for="{{list}}" wx:key="id" class="card pc" bindtap="open" bindlongpress="rm" data-id="{{item.id}}">
+    <view class="bet"><view><view class="nm">{{item.name}}</view><view class="sub">{{item.start}} 至 {{item.end}}</view></view><view class="tag">{{item.mode}}</view></view>
+    <view class="bet mn"><view><text class="sub">已支出 </text><text class="nm">¥{{item.totalText}}</text></view><view><text class="sub">{{item.over?'已超支 ':'剩余 '}}</text><text class="{{item.over?'err':'inc'}}">{{item.remainingText}}</text></view></view>
+    <view class="track mt"><view class="fill {{item.over?'over':''}}" style="width:{{item.progress}}%"></view></view>
+    <view class="sub">预算 {{item.budgetText}} · {{item.count}} 笔</view>
+  </view>
+  <view wx:if="{{!list.length}}" class="empty">还没有自定义账单，创建一个装修或旅行计划吧</view>
+  <view wx:else class="tip">点击进入详情，长按卡片可删除视图</view>
+  <view wx:if="{{show}}" class="mask ctr" catchtouchmove="noop" bindtap="closeNew">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">新建自定义账单</view>
+      <view class="field"><text>名称</text><input value="{{f.name}}" placeholder="例如：新家装修" data-k="f.name" bindinput="onF" /></view>
+      <view class="field"><text>开始日期</text><picker mode="date" value="{{f.start}}" data-k="f.start" bindchange="onF"><view class="pri">{{f.start}} ⌄</view></picker></view>
+      <view class="field"><text>结束日期</text><picker mode="date" value="{{f.end}}" data-k="f.end" bindchange="onF"><view class="pri">{{f.end}} ⌄</view></picker></view>
+      <view class="field"><text>统计范围</text><picker range="{{modes}}" value="{{mIdx}}" data-k="mIdx" bindchange="onF"><view class="pri">{{modes[mIdx]}} ⌄</view></picker></view>
+      <view class="field"><text>预算</text><input type="digit" value="{{f.budget}}" placeholder="留空表示无限预算" data-k="f.budget" bindinput="onF" /></view>
+      <view class="bgrid"><button bindtap="closeNew">取消</button><button class="btn-p" bindtap="create">创建</button></view>
+    </view>
+  </view>
+</view>

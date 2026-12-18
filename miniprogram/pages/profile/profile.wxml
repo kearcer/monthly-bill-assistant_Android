@@ -1,0 +1,26 @@
+<import src="/templates.wxml"/>
+<view class="page tab-top">
+  <view class="card panel flex prv"><view class="shd ctr">⌾</view><view><view class="st">本地隐私保护</view><view class="sub">账单仅保存在当前手机</view></view></view>
+  <view class="card grp">
+    <view class="field"><text>月度预算 (¥)</text><input class="pri" type="digit" confirm-type="done" value="{{budget}}" bindblur="saveBudget" bindconfirm="saveBudget" /></view>
+    <view class="field" bindtap="password"><text>{{hasPwd?'修改密码':'设置密码'}}</text><text class="muted">›</text></view>
+  </view>
+  <view class="card grp"><view wx:for="{{bkOps}}" wx:key="index" class="field" data-fn="{{item[1]}}" bindtap="runBk"><text>{{item[0]}}</text><text class="muted">›</text></view></view>
+  <view class="card grp">
+    <view class="field" bindtap="syncTrash"><text>垃圾桶</text><text class="muted">{{tCnt}} 笔 ›</text></view>
+    <view class="field err" bindtap="clearData"><text>清空全部账单</text><text>›</text></view>
+  </view>
+  <view class="card grp"><view class="field dev"><view><view>开发者模式</view><view class="sub">开启后才显示账单修改入口</view></view><switch color="#1677ff" checked="{{dev}}" bindchange="toggleDev" /></view></view>
+  <view class="tip exp">密码用于阻止他人在小程序内查看账单，不加密本地缓存。清理缓存或换手机前请先导出备份。</view>
+  <view wx:if="{{tVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeTrash">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">垃圾桶</view>
+      <view class="tbar"><button size="mini" class="err" disabled="{{!trash.length}}" bindtap="clearTrash">清空垃圾桶</button></view>
+      <scroll-view scroll-y class="tlst">
+        <view wx:for="{{trash}}" wx:key="id" class="row"><template is="bMain" data="{{merchant:item.merchant,date:item.date,category:item.category,extra:' · '+item.amountText}}"/><view class="flex tops"><button size="mini" data-id="{{item.id}}" bindtap="restoreTrash">恢复</button><button size="mini" class="err" data-id="{{item.id}}" bindtap="deleteTrash">删除</button></view></view>
+        <view wx:if="{{!trash.length}}" class="empty">垃圾桶是空的</view>
+      </scroll-view>
+      <button bindtap="closeTrash">关闭</button>
+    </view>
+  </view>
+</view>

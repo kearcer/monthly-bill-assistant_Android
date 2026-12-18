@@ -1,0 +1,32 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/bills/bills",
+    "pages/analysis/analysis",
+    "pages/profile/profile",
+    "pages/lock/lock",
+    "pages/edit/edit",
+    "pages/import/import",
+    "pages/projects/projects",
+    "pages/project/project"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#f4f8ff",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#7b8494",
+    "selectedColor": "#1677ff",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/home", "text": "首页" },
+      { "pagePath": "pages/bills/bills", "text": "账单" },
+      { "pagePath": "pages/analysis/analysis", "text": "分析" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

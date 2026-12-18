@@ -1,0 +1,4 @@
+{
+  "desc": "本地账单助手",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

@@ -1,0 +1,8 @@
+<view class="lp">
+  <view class="lico ctr">⌾</view><view class="title">{{title}}</view><view class="sub">{{subtitle}}</view>
+  <view wx:if="{{mode==='change'}}" class="pbox"><input password="{{!showPwd}}" focus maxlength="12" placeholder="当前密码" value="{{oldPassword}}" data-key="oldPassword" bindinput="onField" /></view>
+  <view class="pbox"><input password="{{!showPwd}}" focus="{{mode!=='change'}}" maxlength="12" placeholder="{{mode==='unlock'?'请输入密码':'请输入4-12位新密码'}}" value="{{password}}" data-key="password" bindinput="onField" confirm-type="done" bindconfirm="submit" /><text class="pri eye" bindtap="toggleShow">{{showPwd?'隐藏':'显示'}}</text></view>
+  <view wx:if="{{mode!=='unlock'}}" class="pbox"><input password="{{!showPwd}}" maxlength="12" placeholder="再次输入新密码" value="{{confirm}}" data-key="confirm" bindinput="onField" confirm-type="done" bindconfirm="submit" /></view>
+  <button class="btn-p sub-btn" bindtap="submit">{{button}}</button>
+  <view wx:if="{{mode==='unlock'}}" class="tip">数据仅在当前手机可用</view>
+</view>

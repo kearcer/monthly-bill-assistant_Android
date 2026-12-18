@@ -1,0 +1,18 @@
+<view class="page pt">
+  <view wx:if="{{pName}}" class="ptip">记入专项：{{pName}}（{{pS}} 至 {{pE}}）</view>
+  <image wx:if="{{img}}" class="prev" src="{{img}}" mode="aspectFill" />
+  <view class="seg"><view class="si {{tp==='支出'?'on pri':''}}" data-t="支出" bindtap="pickTp">支出</view><view class="si {{tp==='收入'?'on inc':''}}" data-t="收入" bindtap="pickTp">收入</view></view>
+  <view class="card panel">
+    <view class="field"><text>金额 (¥)</text><input class="ain" type="digit" focus="{{!ed}}" value="{{amt}}" placeholder="0.00" data-k="amt" bindinput="onF" /></view>
+    <view class="field"><text>商户/说明</text><input value="{{m}}" placeholder="例如：星巴克" data-k="m" bindinput="onF" /></view>
+    <view class="field"><text>日期</text><picker mode="date" value="{{day}}" data-k="day" bindchange="onF"><view class="pri">{{day}} ⌄</view></picker></view>
+    <view class="field"><text>时间</text><view class="flex tw"><input value="{{tm}}" maxlength="8" placeholder="HH:mm:ss" data-k="tm" bindinput="onF" /><picker mode="time" value="{{tm}}" bindchange="pickTm"><text class="pill tp">选时</text></picker></view></view>
+    <view class="field"><text>备注</text><input value="{{note}}" maxlength="100" placeholder="选填，如商品或用途" data-k="note" bindinput="onF" /></view>
+  </view>
+  <view class="card panel">
+    <view class="st">分类 <text wx:if="{{pCat}}" class="sub">（已锁定：{{pCat}}）</text></view>
+    <view class="cgrid"><view wx:for="{{cats}}" wx:key="name" class="chip {{cat===item.name?'sel':''}} {{pCat&&item.name!==pCat?'dis':''}}" data-n="{{item.name}}" bindtap="pickCat"><view class="dot ctr cd" style="background:{{item.color}}">{{item.icon}}</view><text>{{item.name}}</text></view></view>
+  </view>
+  <button class="btn-p sv" bindtap="save">{{ed?'保存修改':'保存到本机'}}</button>
+  <view class="tip">账单仅保存在本地缓存，清理缓存或换手机前请先导出备份。</view>
+</view>
