@@ -1,6 +1,6 @@
 # 月度账单助手（Android 离线版）
 
-由微信小程序工程 `E:\workplace\monthly-bill-assistant` 独立迁移而来的原生 Android 工程（原小程序目录未做任何改动）。
+由原微信小程序迁移而来的纯离线 Android 工程。
 
 - **完整保留小程序功能**：密码保护锁、月度概览与趋势、手动记账、AI 文本 JSON 导入（含低精度日期确认、去重、跨月提示）、账单筛选与分类跳转、统计分析、自定义专项账单（总账关联、整理排序、合并/还原、长图与单笔图片导出相册）、垃圾桶恢复、开发者模式、剪贴板/TXT 全量备份与恢复。
 - **纯本机离线存储**：不申请网络权限，所有数据保存在 Android 应用私有 `SharedPreferences`，与微信小程序导出备份 JSON 格式完全互通。
@@ -37,7 +37,7 @@
 - **方式 1（直接安装）**：将 `dist\monthly-bill-assistant.apk` 发送到手机，点击安装（允许安装未知来源应用）。
 - **方式 2（ADB 安装）**：手机开启 USB 调试连接电脑后执行：
   ```powershell
-  E:\Android\android-sdk\platform-tools\adb.exe install -r E:\workplace\monthly_bill_android\dist\monthly-bill-assistant.apk
+  E:\Android\android-sdk\platform-tools\adb.exe install -r E:\workplace\monthly-bill-assistant\dist\monthly-bill-assistant.apk
   ```
 
 ---
@@ -45,14 +45,7 @@
 ## 重新编译打包
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File E:\workplace\monthly_bill_android\scripts\build_apk.ps1
-```
-
-若后续更新了原小程序工程 `E:\workplace\monthly-bill-assistant`，可先同步源码到本工程的 `miniprogram/` 目录（不改原工程），再执行编译脚本：
-
-```powershell
-robocopy E:\workplace\monthly-bill-assistant E:\workplace\monthly_bill_android\miniprogram /MIR /XD .git node_modules tests /XF .gitignore
-powershell -NoProfile -ExecutionPolicy Bypass -File E:\workplace\monthly_bill_android\scripts\build_apk.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File E:\workplace\monthly-bill-assistant\scripts\build_apk.ps1
 ```
 
 ---
@@ -64,7 +57,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File E:\workplace\monthly_bill_an
 - **配置固定签名（推荐，用于后续新版本直接覆盖安装）**：
   1. 在本机执行以下命令复制签名密钥 Base64：
      ```powershell
-     [Convert]::ToBase64String([IO.File]::ReadAllBytes("E:\workplace\monthly_bill_android\keystore\monthly-bill.jks")) | Set-Clipboard
+     [Convert]::ToBase64String([IO.File]::ReadAllBytes("E:\workplace\monthly-bill-assistant\keystore\monthly-bill.jks")) | Set-Clipboard
      ```
   2. 打开仓库 `Settings → Secrets and variables → Actions → New repository secret`，新增：
      - `ANDROID_KEYSTORE_BASE64`：粘贴上面的 Base64 字符串
@@ -74,7 +67,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File E:\workplace\monthly_bill_an
 
 ## 目录结构
 
-- `miniprogram/`：微信小程序业务源码副本（与原工程隔离）
+- `miniprogram/`：核心页面与账单业务逻辑源码
 - `tools/build-www.js`：将 `miniprogram/` 的 JS / WXML / WXSS 编译打包到 `assets/www/`
 - `www_src/`：小程序运行时适配层（`runtime.js` / `runtime.css` / `index.html`）
 - `src/com/kearcer/monthlybill/MainActivity.java`：Android WebView 宿主与原生桥接

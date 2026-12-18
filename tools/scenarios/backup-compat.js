@@ -1,4 +1,4 @@
-// 使用原微信小程序 e:\workplace\monthly-bill-assistant\utils\store.js 生成真实导出备份，
+// 使用 miniprogram/utils/store.js 生成真实导出备份，
 // 测试新 Android 工程的「直接打开备份文件导入」「剪贴板导入」以及「导出再导回原小程序」双向兼容性。
 const path = require('path')
 
@@ -9,7 +9,7 @@ function generateOriginalMiniProgramBackup() {
     setStorageSync: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)) },
     removeStorageSync: k => { delete mem[k] }
   }
-  const origStorePath = path.resolve('e:/workplace/monthly-bill-assistant/utils/store.js')
+  const origStorePath = path.resolve(__dirname, '..', '..', 'miniprogram', 'utils', 'store.js')
   delete require.cache[origStorePath]
   const S = require(origStorePath)
   S.saveSettings({ budget: 5000, developerMode: true, currentMonth: '2026-10' })
