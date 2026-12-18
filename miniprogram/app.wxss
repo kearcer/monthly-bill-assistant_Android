@@ -8,7 +8,7 @@ button::after{border:0}
 .st{font-size:30rpx;font-weight:700}
 .card{background:#fff;border-radius:28rpx;box-shadow:0 10rpx 36rpx rgba(28,68,130,.06)}
 .panel{margin-top:20rpx;padding:26rpx}
-.muted{color:#667085}.sub{font-size:22rpx;color:#7b8494;margin-top:6rpx}.pri{color:#1677ff}.inc{color:#12b76a;font-weight:700}.err{color:#e5484d}
+.muted{color:#667085}.sub{font-size:22rpx;color:#7b8494;margin-top:6rpx}.pri{color:#1677ff}.inc{color:#12b76a;font-weight:700}.err{color:#e5484d}.ign{color:#98a2b3;text-decoration:line-through;font-weight:500}
 .btn-p{background:linear-gradient(120deg,#1677ff,#20c785);color:#fff;border-radius:22rpx;font-weight:700}
 .btn-s{background:#eaf3ff;color:#1677ff;border-radius:22rpx;font-weight:700}
 .bgrid{display:grid;grid-template-columns:1fr 1fr;gap:16rpx;margin-top:22rpx}.bgrid.g3{grid-template-columns:repeat(3,1fr)}.bgrid button{width:100%;margin:0}
@@ -24,7 +24,10 @@ button::after{border:0}
 .dot{width:60rpx;height:60rpx;flex:0 0 60rpx;border-radius:50%;color:#fff;font-size:25rpx;font-weight:700}
 .amt{font-weight:700;white-space:nowrap}
 .field{display:flex;align-items:center;justify-content:space-between;min-height:94rpx;gap:18rpx;border-bottom:1rpx solid #f0f3f7}.field input{flex:1;text-align:right}
-.tag{display:inline-block;padding:4rpx 14rpx;border-radius:999rpx;font-size:20rpx;background:#eaf3ff;color:#1677ff}.tag.warn{background:#fff0f0;color:#e5484d}
+.tag{display:inline-block;padding:4rpx 14rpx;border-radius:999rpx;font-size:20rpx;background:#eaf3ff;color:#1677ff;font-weight:600}.tag.warn{background:#fff0f0;color:#e5484d}.tag.ok{background:#ecfdf3;color:#07884a}.tag.amb{background:#fff7e6;color:#d46b08}.tag.gray{background:#f2f4f7;color:#667085}
+.bhead{display:flex;align-items:center;gap:8rpx;min-width:0}.bhead .btitle{flex:0 1 auto;min-width:0}.bhead .tag{flex:none;margin-left:0}
+.btitle .tag{margin-left:8rpx;vertical-align:middle}
+.swpill{display:inline-flex;align-items:center;background:#edf2fa;border-radius:999rpx;padding:4rpx;font-size:21rpx;font-weight:600;color:#667085}.swi{padding:6rpx 16rpx;border-radius:999rpx}.swi.on{background:#fff;color:#1677ff;box-shadow:0 2rpx 8rpx rgba(16,24,40,.08)}
 .mask{position:fixed;z-index:100;inset:0;background:rgba(16,24,40,.48);padding:34rpx}
 .dlg{width:100%;max-height:82vh;background:#fff;border-radius:28rpx;padding:26rpx;box-sizing:border-box}
 .dtitle{text-align:center;font-size:32rpx;font-weight:800;margin-bottom:16rpx}

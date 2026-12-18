@@ -1,9 +1,10 @@
 <import src="/templates.wxml"/>
 <view class="page tab-top">
-  <template is="monthBar" data="{{month}}"/>
+  <view class="bet"><template is="monthBar" data="{{month}}"/><view class="swpill"><view class="swi {{scope==='daily'?'on':''}}" data-v="daily" bindtap="setScope">日常支出</view><view class="swi {{scope==='all'?'on':''}}" data-v="all" bindtap="setScope">全部支出</view></view></view>
   <view class="card panel tc">
-    <view class="muted">月度净支出</view><view class="tot">¥{{totalText}}</view>
-    <view class="sub">共 {{count}} 笔账单{{incomeText?' · 收入 +¥'+incomeText:''}}</view>
+    <view class="muted">{{scope==='all'?'全部消费支出':'日常消费支出（预算内）'}}</view><view class="tot">¥{{totalText}}</view>
+    <view class="sub">共 {{count}} 笔记录{{incomeText?' · 总收入 +¥'+incomeText:''}}{{balanceText?' · 结余 '+balanceText:''}}</view>
+    <view wx:if="{{extraInfo}}" class="sub">{{extraInfo}}</view>
     <block wx:if="{{budgetInfo}}"><view class="track bg"><view class="fill {{over?'over':''}}" style="width:{{progress}}%"></view></view><view class="sub {{over?'err':'inc'}}">{{budgetInfo}}</view></block>
   </view>
   <view class="card panel"><view class="st">分类占比 <text class="sub">点击看明细</text></view><template is="catBars" data="{{categories, tap: 'goCategory', empty: '暂无可分析的数据'}}"/></view>

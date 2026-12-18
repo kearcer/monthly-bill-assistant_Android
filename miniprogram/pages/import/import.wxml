@@ -1,6 +1,6 @@
 <import src="/templates.wxml"/>
 <view class="page pt">
-  <view class="muted intro">把{{scope}}的账单截图连同提示词交给外部 AI，再粘贴返回的 JSON 到这里。</view>
+  <view class="muted intro">把{{scope}}的账单截图或银行流水 PDF 连同提示词交给外部 AI，再粘贴返回的 JSON 到这里。</view>
   <view class="bgrid"><button class="btn-s" bindtap="copyP">一键复制提示词</button><button bindtap="toggleP">查看完整提示词</button></view>
   <view wx:if="{{!bills.length}}" class="card panel">
     <textarea class="jbox" value="{{text}}" bindinput="onTxt" placeholder="粘贴 AI 返回的 JSON；长文本可用 TXT 导入" maxlength="200000" />
@@ -8,9 +8,18 @@
     <view class="bgrid g3"><button bindtap="paste">粘贴</button><button bindtap="importTxt">导入TXT</button><button class="btn-p" bindtap="parse">解析预览</button></view>
   </view>
   <view wx:else class="card panel">
-    <view class="bet mb"><text class="st">待导入 {{bills.length}} 笔</text><text class="sub">{{stat}}</text></view>
+    <view class="mb"><view class="st">待导入 {{bills.length}} 笔</view><view class="sub">{{stat}}</view></view>
     <view wx:if="{{skip}}" class="dtip">已自动跳过 {{skip}} 笔重复账单</view>
-    <view wx:for="{{bills}}" wx:key="index" class="row"><template is="billItem" data="{{...item}}"/><view class="err dx" bindtap="remove" data-index="{{index}}">×</view></view>
+    <view wx:if="{{pairCount}}" class="ptip">
+      <view class="ptip-t">检测到 {{pairCount}} 组原路退单（共 {{pairBills}} 笔，抵消 ¥{{pairAmtText}}）</view>
+      <view class="bgrid ptip-b"><button size="mini" class="btn-s" bindtap="dropPairs">一键移除退单</button><button size="mini" bindtap="ignorePairs">标为不计入</button></view>
+    </view>
+    <scroll-view scroll-x class="ftabs">
+      <view class="ftrow"><view wx:for="{{fTabs}}" wx:key="0" class="ftab {{fTab===item[0]?'on':''}}" data-k="{{item[0]}}" bindtap="setFTab">{{item[1]}}</view></view>
+    </scroll-view>
+    <view class="sub pnote">点击账单可改类型、设为不计入预算或归入专项</view>
+    <view wx:for="{{visBills}}" wx:key="oi" class="row" data-index="{{item.oi}}" bindtap="opItem"><template is="billItem" data="{{...item}}"/><view class="err dx" catchtap="remove" data-index="{{item.oi}}">×</view></view>
+    <view wx:if="{{!visBills.length}}" class="empty">当前筛选下暂无账单</view>
     <view class="bgrid"><button bindtap="reset">重新粘贴</button><button class="btn-p" bindtap="save">确认导入</button></view>
   </view>
   <view wx:if="{{dVis}}" class="mask ctr cmask" catchtouchmove="noop">

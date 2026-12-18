@@ -1,13 +1,16 @@
 <view class="page pt">
   <view wx:if="{{pName}}" class="ptip">记入专项：{{pName}}（{{pS}} 至 {{pE}}）</view>
   <image wx:if="{{img}}" class="prev" src="{{img}}" mode="aspectFill" />
-  <view class="seg"><view class="si {{tp==='支出'?'on pri':''}}" data-t="支出" bindtap="pickTp">支出</view><view class="si {{tp==='收入'?'on inc':''}}" data-t="收入" bindtap="pickTp">收入</view></view>
+  <view class="seg">
+    <view wx:for="{{types}}" wx:key="*this" class="si {{tp===item?(item==='支出'?'on pri':(item==='不计入'?'on muted':'on inc')):''}}" data-t="{{item}}" bindtap="pickTp">{{item}}</view>
+  </view>
   <view class="card panel">
     <view class="field"><text>金额 (¥)</text><input class="ain" type="digit" focus="{{!ed}}" value="{{amt}}" placeholder="0.00" data-k="amt" bindinput="onF" /></view>
     <view class="field"><text>商户/说明</text><input value="{{m}}" placeholder="例如：星巴克" data-k="m" bindinput="onF" /></view>
     <view class="field"><text>日期</text><picker mode="date" value="{{day}}" data-k="day" bindchange="onF"><view class="pri">{{day}} ⌄</view></picker></view>
     <view class="field"><text>时间</text><view class="flex tw"><input value="{{tm}}" maxlength="8" placeholder="HH:mm:ss" data-k="tm" bindinput="onF" /><picker mode="time" value="{{tm}}" bindchange="pickTm"><text class="pill tp">选时</text></picker></view></view>
     <view class="field"><text>备注</text><input value="{{note}}" maxlength="100" placeholder="选填，如商品或用途" data-k="note" bindinput="onF" /></view>
+    <view wx:if="{{!pid&&(tp==='支出'||tp==='退款')}}" class="field exrow"><view><view>不计入月度预算</view><view class="sub">如房贷、大额转账，不影响日常预算与趋势</view></view><switch color="#1677ff" checked="{{exB}}" bindchange="togExB" /></view>
   </view>
   <view class="card panel">
     <view class="st">分类 <text wx:if="{{pCat}}" class="sub">（已锁定：{{pCat}}）</text></view>

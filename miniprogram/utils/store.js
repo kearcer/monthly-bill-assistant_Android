@@ -1,16 +1,39 @@
 const K = ['mba_bills_v1', 'mba_settings_v1', 'mba_security_v1', 'mba_projects_v1', 'mba_trash_v1']
+const BILL_TYPES = ['支出', '退款', '收入', '不计入']
 const categories = [['餐饮','餐','#ff8a2a'],['交通','行','#3d7cff'],['购物','购','#8855ee'],['居家','家','#20bd7a'],['娱乐','乐','#ef5da8'],['其他','其','#667085']].map(([name, icon, color]) => ({ name, icon, color }))
 const catMap = Object.fromEntries(categories.map(c => [c.name, c]))
 const p2 = n => String(n).padStart(2, '0'), uid = () => `${Date.now()}_${Math.random().toString(16).slice(2)}`
 const rd = (i, d) => wx.getStorageSync(K[i]) || d, wr = (i, v) => wx.setStorageSync(K[i], v)
-const ct = v => Math.round(Number(v || 0) * 100), isInc = b => !!(b && b.type === '收入'), bT = b => (isInc(b) ? '收入' : '支出'), sC = b => (isInc(b) ? -ct(b.amount) : ct(b.amount))
-const amountText = b => `${isInc(b) ? '+' : '-'}¥${(ct(b.amount) / 100).toFixed(2)}`
+const ct = v => Math.round(Number(v || 0) * 100)
+const billType = b => (b && BILL_TYPES.includes(b.type) ? b.type : '支出')
+const isInc = b => billType(b) === '收入'
+const isRefund = b => billType(b) === '退款'
+const isIgnored = b => billType(b) === '不计入'
+const amountText = b => {
+  const tp = billType(b), s = (ct(b.amount) / 100).toFixed(2)
+  if (tp === '不计入') return `¥${s}`
+  return `${tp === '收入' || tp === '退款' ? '+' : '-'}¥${s}`
+}
 const money = (v, c) => { const s = (ct(v) / 100).toFixed(2); return c ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : s }
 const today = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
 const nowTime = (d = new Date()) => `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`
-const billKey = b => `${b.date}|${bT(b)}|${ct(b.amount)}`, dayKey = b => `${String(b.date).slice(0, 10)}|${bT(b)}|${ct(b.amount)}`
+const billKey = b => `${b.date}|${billType(b)}|${ct(b.amount)}`, dayKey = b => `${String(b.date).slice(0, 10)}|${billType(b)}|${ct(b.amount)}`
 const projectMode = p => p.mode || (p.category ? 'category' : 'linked')
-const formatBill = b => ({ ...b, ...(catMap[b.category] || catMap['其他']), isIncome: isInc(b), amountText: amountText(b) })
+const formatBill = b => {
+  const tp = billType(b)
+  return {
+    ...b,
+    ...(catMap[b.category] || catMap['其他']),
+    type: tp,
+    isIncome: tp === '收入' || tp === '退款',
+    isSalary: tp === '收入',
+    isRefund: tp === '退款',
+    isIgnored: tp === '不计入',
+    typeTag: tp === '支出' ? '' : tp,
+    excludeBudget: !!b.excludeBudget,
+    amountText: amountText(b)
+  }
+}
 const shiftMonth = (m, d) => { const [y, mm] = m.split('-').map(Number), dt = new Date(y, mm - 1 + d, 1); return `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}` }
 const toast = (title, icon = 'none') => wx.showToast({ title, icon })
 const confirm = (title, content, ok, o = {}) => wx.showModal({ title, content, ...o, success: r => r.confirm && ok() })
@@ -28,8 +51,19 @@ function budgetMeta(total, raw, unl) {
   return { over, rawPct, progress: Math.min(100, Math.max(0, rawPct)), totalText: money(total, 1), budgetText: unl ? '无限' : `¥${money(b, 1)}`, remainingText: unl ? '无限' : `¥${money(over ? total - b : Math.max(0, b - total), 1)}` }
 }
 function flowText(bills) {
-  let e = 0, i = 0; bills.forEach(b => (isInc(b) ? (i += Number(b.amount)) : (e += Number(b.amount))))
-  return `支出 ¥${money(e, 1)}${i > 0 ? ` · 收入 ¥${money(i, 1)}` : ''}`
+  let e = 0, r = 0, i = 0, ex = 0
+  bills.forEach(b => {
+    const tp = billType(b), c = ct(b.amount)
+    if (tp === '不计入') return
+    if (tp === '收入') i += c
+    else if (tp === '退款') r += c
+    else { e += c; if (b.excludeBudget) ex += c }
+  })
+  const parts = [`支出 ¥${money(Math.max(0, e - r) / 100, 1)}`]
+  if (r > 0) parts.push(`退款 ¥${money(r / 100, 1)}`)
+  if (i > 0) parts.push(`收入 ¥${money(i / 100, 1)}`)
+  if (ex > 0) parts.push(`不计预算 ¥${money(ex / 100, 1)}`)
+  return parts.join(' · ')
 }
 
 const getBills = () => rd(0, []), saveB = v => wr(0, v), getBill = id => getBills().find(b => b.id === id)
@@ -74,8 +108,8 @@ function mergeBills(ids, projectId) {
   if (u.length < 2) return no('请至少选择两笔账单')
   const bs = getBills(), sel = u.map(id => bs.find(b => b.id === id)).filter(Boolean)
   if (sel.length !== u.length) return no('部分账单不存在')
-  const type = bT(sel[0])
-  if (sel.some(b => bT(b) !== type)) return no('只能合并同类型账单')
+  const type = billType(sel[0])
+  if (sel.some(b => billType(b) !== type)) return no('只能合并同类型账单')
   if (sel.some(b => b.projectId && b.projectId !== projectId)) return no('所选账单属于其他专项')
   const cs = [...new Set(sel.map(b => b.category))], ms = [...new Set(sel.map(b => b.merchant))]
   const merged = { id: uid(), type, projectId, merchant: ms.length === 1 ? ms[0] : `合并账单（${sel.length}笔）`, amount: sel.reduce((s, b) => s + ct(b.amount), 0) / 100, date: sel.map(b => b.date).sort().pop(), category: cs.length === 1 ? cs[0] : '其他', note: sel.map(b => `${b.merchant} ${amountText(b)}`).join('；').slice(0, 100) }
@@ -87,18 +121,59 @@ const getProjects = () => rd(3, []), getProject = id => getProjects().find(p => 
 const addProject = p => { const x = { ...p, id: uid() }; wr(3, [x, ...getProjects()]); return x }
 const updateProject = (id, patch) => wr(3, getProjects().map(p => (p.id === id ? { ...p, ...patch } : p)))
 const removeProject = id => wr(3, getProjects().filter(p => p.id !== id))
+
+function buildCatList(map, denomCents) {
+  const denom = denomCents > 0 ? denomCents : 0
+  return categories.map(c => {
+    const cents = map[c.name] || 0, a = cents / 100
+    return { ...c, amount: a, percent: denom > 0 && cents > 0 ? Math.round(cents / denom * 1000) / 10 : 0 }
+  }).filter(c => c.amount > 0)
+}
 function calcStats(bills) {
-  let tc = 0, ic = 0; const bc = {}, byDay = {}
-  bills.forEach(b => { const sc = sC(b); tc += sc; if (isInc(b)) ic += ct(b.amount); bc[b.category] = (bc[b.category] || 0) + sc; const d = Number(String(b.date).slice(8, 10)); if (d) byDay[d] = ((byDay[d] || 0) * 100 + sc) / 100 })
-  const total = tc / 100
-  return { bills, total, income: ic / 100, byDay, byCategory: categories.map(c => { const a = (bc[c.name] || 0) / 100; return { ...c, amount: a, percent: total ? Math.round(a / total * 1000) / 10 : 0 } }).filter(c => c.amount > 0) }
+  let dailyC = 0, allC = 0, exBudgetC = 0, incC = 0, refC = 0, ignCount = 0
+  const bcDaily = {}, bcAll = {}, dayDaily = {}, dayAll = {}
+  bills.forEach(b => {
+    const tp = billType(b)
+    if (tp === '不计入') { ignCount++; return }
+    if (tp === '收入') { incC += ct(b.amount); return }
+    const sc = tp === '退款' ? -ct(b.amount) : ct(b.amount)
+    if (tp === '退款') refC += ct(b.amount)
+    allC += sc
+    bcAll[b.category] = (bcAll[b.category] || 0) + sc
+    const d = Number(String(b.date).slice(8, 10))
+    if (d) dayAll[d] = (dayAll[d] || 0) + sc
+    if (b.excludeBudget) {
+      exBudgetC += sc
+    } else {
+      dailyC += sc
+      bcDaily[b.category] = (bcDaily[b.category] || 0) + sc
+      if (d) dayDaily[d] = (dayDaily[d] || 0) + sc
+    }
+  })
+  const toYuan = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v / 100]))
+  const dailyNet = Math.max(0, dailyC), allNet = Math.max(0, allC)
+  return {
+    bills,
+    total: dailyNet / 100,
+    allTotal: allNet / 100,
+    excludedTotal: Math.max(0, exBudgetC) / 100,
+    income: incC / 100,
+    refund: refC / 100,
+    balance: (incC - allC) / 100,
+    ignoredCount: ignCount,
+    byDay: toYuan(dayDaily),
+    allByDay: toYuan(dayAll),
+    byCategory: buildCatList(bcDaily, dailyNet),
+    allByCategory: buildCatList(bcAll, allNet)
+  }
 }
 const summarize = m => calcStats(monthBills(m))
 function projectSummary(p) {
   const m = projectMode(p), ex = new Set(p.excludedBillIds || [])
   const bills = getBills().filter(b => { const d = b.date.slice(0, 10); return d >= p.start && d <= p.end && !ex.has(b.id) && (m === 'all' || (m === 'category' ? b.category === p.category : b.projectId === p.id)) })
   if (Array.isArray(p.billOrder) && p.billOrder.length) { const pos = Object.fromEntries(p.billOrder.map((id, i) => [id, i])); bills.sort((a, b) => (pos[a.id] === undefined ? 1e9 : pos[a.id]) - (pos[b.id] === undefined ? 1e9 : pos[b.id])) }
-  return calcStats(bills)
+  const s = calcStats(bills)
+  return { ...s, total: s.allTotal, byDay: s.allByDay, byCategory: s.allByCategory }
 }
 const getSettings = () => ({ budget: 8000, developerMode: false, ...rd(1, {}) }), saveSettings = v => wr(1, { ...getSettings(), ...v })
 const getCurrentMonth = () => getSettings().currentMonth || today().slice(0, 7), saveCurrentMonth = currentMonth => saveSettings({ currentMonth })
@@ -115,4 +190,4 @@ const hasPassword = () => !!wx.getStorageSync(K[2]), setPassword = v => { const 
 const verifyPassword = v => { const s = wx.getStorageSync(K[2]); return !!s && s.digest === hash(v, s.salt) }
 const ensureSeedData = () => { if (wx.getStorageSync(K[1]) === '') saveSettings({ budget: 8000 }) }
 
-module.exports = { categories, catMap, amountText, money, today, nowTime, billKey, dayKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }
+module.exports = { BILL_TYPES, categories, catMap, billType, isInc, isRefund, isIgnored, amountText, money, today, nowTime, billKey, dayKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }

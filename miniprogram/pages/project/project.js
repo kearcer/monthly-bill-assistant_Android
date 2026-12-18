@@ -129,7 +129,7 @@ Page({
   bMerge() {
     const sel = this.data.bills.filter(b => b.on)
     if (sel.length < 2) return S.toast('请至少选择两笔')
-    if (new Set(sel.map(b => b.isIncome)).size > 1) return S.toast('收支类型必须相同')
+    if (new Set(sel.map(b => b.type || '支出')).size > 1) return S.toast('收支类型必须相同')
     S.confirm('合并账单', `将 ${sel.length} 笔合并，原账单移入垃圾桶？`, () => {
       const ids = sel.map(b => b.id), m = S.mergeBills(ids, this.id)
       if (!m.ok) return S.toast(m.message)

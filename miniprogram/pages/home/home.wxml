@@ -5,9 +5,13 @@
   <view class="card fc">
     <template is="fHead" data="{{k:'summary',t:'月度概览',on:sec.summary}}"/>
     <view wx:if="{{sec.summary}}" class="fb">
-      <view class="sg"><view><view class="sub">本月净支出</view><view class="big">¥{{totalText}}</view><view wx:if="{{incTxt}}" class="sub inc">含收入 +¥{{incTxt}}</view></view><view class="met"><view class="sub">预算</view><view>{{budgetText}}</view></view><view class="met"><view class="sub">{{over?'已超支':'剩余'}}</view><view class="{{over?'err':'inc'}}">{{remainingText}}</view></view></view>
+      <view class="sg"><view><view class="sub">预算内支出</view><view class="big">¥{{totalText}}</view></view><view class="met"><view class="sub">预算</view><view>{{budgetText}}</view></view><view class="met"><view class="sub">{{over?'已超支':'剩余'}}</view><view class="{{over?'err':'inc'}}">{{remainingText}}</view></view></view>
       <view class="track mt"><view class="fill {{over?'over':''}}" style="width:{{progress}}%"></view></view>
       <view class="sub {{over?'err':''}}">预算使用 {{rawPct}}%，{{hint}}</view>
+      <view wx:if="{{incTxt||flowLine}}" class="smeta">
+        <view wx:if="{{incTxt}}" class="smrow"><text class="sub">总收入 <text class="inc">+¥{{incTxt}}</text></text><text class="sub">本月结余 <text class="{{balNeg?'err':'inc'}}">{{balTxt}}</text></text></view>
+        <view wx:if="{{flowLine}}" class="sub">{{flowLine}}</view>
+      </view>
     </view>
   </view>
   <view class="card fc">
@@ -23,7 +27,13 @@
   </view>
   <view class="card fc">
     <template is="fHead" data="{{k:'trend',t:'本月支出趋势',on:sec.trend,lk:selBar||'点柱看明细'}}"/>
-    <view wx:if="{{sec.trend}}" class="fb bars"><view wx:for="{{bars}}" wx:key="day" class="bw" data-day="{{item.day}}" bindtap="selectBar"><view class="bar" style="height:{{item.height}}%"></view><text>{{item.label}}</text></view></view>
+    <view wx:if="{{sec.trend}}" class="fb">
+      <view class="tbar">
+        <text class="sub">{{trendScope==='all'?'含不计入预算的大额支出':'仅统计预算内日常支出'}}</text>
+        <view class="swpill"><view class="swi {{trendScope==='daily'?'on':''}}" data-v="daily" bindtap="setTrendScope">日常</view><view class="swi {{trendScope==='all'?'on':''}}" data-v="all" bindtap="setTrendScope">全部</view></view>
+      </view>
+      <view class="bars"><view wx:for="{{bars}}" wx:key="day" class="bw" data-day="{{item.day}}" bindtap="selectBar"><view class="bar" style="height:{{item.height}}%"></view><text>{{item.label}}</text></view></view>
+    </view>
   </view>
   <view class="card fc">
     <template is="fHead" data="{{k:'recent',t:'最近账单',on:sec.recent,lk:'全部 ›',u:'/pages/bills/bills'}}"/>
