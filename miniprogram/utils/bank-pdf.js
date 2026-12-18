@@ -12,7 +12,7 @@ const BRAND_RULES = [
   [/VALVE\s*CORP/i, 'Steam', '娱乐'],
   [/哈啰普惠|哈啰/i, '哈啰出行', '交通'],
   [/高德打车|高德信息/i, '高德打车', '交通'],
-  [/12306|国家铁路/i, '铁路12306', '交通'],
+  [/(?:^|[^\d])12306(?:[^\d]|$)|国家铁路/i, '铁路12306', '交通'],
   [/轨道交通/i, '地铁出行', '交通'],
   [/中移动金融|中国移动/i, '中国移动', '居家'],
   [/中国联通|中国电信/i, '通信话费', '居家'],
@@ -29,7 +29,7 @@ const BRAND_RULES = [
   [/猫眼/i, '猫眼演出', '娱乐'],
   [/拼多多/i, '拼多多', '购物'],
   [/天猫/i, '天猫', '购物'],
-  [/1688/i, '1688', '购物'],
+  [/(?:^|[^\d])1688(?:[^\d]|$)/i, '1688', '购物'],
   [/SUBWAY|赛百味/i, '赛百味', '餐饮']
 ]
 
@@ -72,7 +72,12 @@ function classifyRow(row) {
   const isPos = signedAmount > 0
   const amt = Math.abs(signedAmount)
   const rawMerchant = cleanRemarkMerchant(remark, counterparty)
-  const full = `${summary} ${counterparty} ${remark} ${rawMerchant}`
+  const cleanRemark = String(remark || '')
+    .replace(/^(?:NA|NB|UA|UB|UC|NC)\|[^|]*\|/i, '')
+    .replace(/^(?:NA|NB|UA|UB|UC|NC)[A-Za-z0-9]{12,}/i, '')
+    .replace(/^L\d{6,}/, '')
+    .trim()
+  const full = `${summary} ${counterparty} ${cleanRemark} ${rawMerchant}`
 
   // 1. 判定收支类型
   let type = isPos ? '退款' : '支出'
@@ -95,12 +100,11 @@ function classifyRow(row) {
   if (/公积金贷/i.test(full)) {
     merchant = '公积金贷款'
     category = '房贷'
-    excludeBudget = true
-    note = remark && remark !== merchant ? remark : '房贷批扣'
+    note = cleanRemark && cleanRemark !== merchant ? cleanRemark : '房贷批扣'
   } else if (type === '收入' && /公积金/i.test(full)) {
     merchant = '公积金提取'
     category = '其他'
-    note = remark || ''
+    note = cleanRemark || ''
   } else if (type === '收入' && /工资/i.test(full)) {
     merchant = '工资'
     category = '其他'
@@ -108,7 +112,7 @@ function classifyRow(row) {
   } else if (type === '收入' && /差旅|报销/i.test(full)) {
     merchant = counterparty || '差旅报销'
     category = '交通'
-    note = remark || ''
+    note = cleanRemark || ''
   } else {
     for (const [re, alias, cat] of BRAND_RULES) {
       if (re.test(full)) { merchant = alias; category = cat; break }
@@ -118,13 +122,9 @@ function classifyRow(row) {
         if (re.test(full)) { category = cat; break }
       }
     }
-    // 个人姓名大额支出（2-3个汉字且 >=2000）或大额微信转账（>=1000）默认标为转账且不计预算
-    if (type === '支出') {
-      if (category === '转账' && amt >= 1000) excludeBudget = true
-      if (category === '其他' && /^[\u4e00-\u9fa5]{2,3}$/.test(merchant) && amt >= 2000) {
-        category = '转账'
-        excludeBudget = true
-      }
+    // 个人姓名大额支出（2-3个汉字且 >=2000）归类为转账，但默认仍计入本月预算，由用户按需决定是否排除
+    if (type === '支出' && category === '其他' && /^[\u4e00-\u9fa5]{2,3}$/.test(merchant) && amt >= 2000) {
+      category = '转账'
     }
     if (merchant !== rawMerchant && rawMerchant) note = rawMerchant.slice(0, 60)
   }

@@ -26,16 +26,17 @@ function buildPrompt(p) {
 
 function decorateBills(rawBills, projMap, selSet) {
   const { pairs, billMap } = detectRefundPairs(rawBills)
-  let unknownCount = 0
+  let unknownCount = 0, largeInBudget = 0
   const bills = rawBills.map((b, i) => {
     const f = S.formatBill(b), pm = billMap[i] || {}
     const projName = b.projectId && projMap[b.projectId] ? `专项:${projMap[b.projectId]}` : ''
     if (f.category === '其他' && f.type !== '收入' && f.type !== '不计入') unknownCount++
+    if (f.type === '支出' && !f.excludeBudget && !f.projectId && (Number(f.amount) >= 1000 || f.category === '房贷')) largeInBudget++
     return { ...f, oi: i, on: selSet ? selSet.has(i) : false, pairId: pm.pairId || '', pairLabel: pm.pairLabel || '', projName }
   })
   const pairBills = pairs.reduce((s, x) => s + x.indices.length, 0)
   const pairAmt = pairs.reduce((s, x) => s + x.amount, 0)
-  return { bills, pairs, pairCount: pairs.length, pairBills, pairAmtText: S.money(pairAmt, 1), unknownCount }
+  return { bills, pairs, pairCount: pairs.length, pairBills, pairAmtText: S.money(pairAmt, 1), unknownCount, largeInBudget }
 }
 
 function filterPreview(bills, fTab) {
@@ -74,7 +75,7 @@ function dedupIncoming(parsed, exBills) {
 Page({
   data: {
     text: '', len: 0, bills: [], visBills: [], stat: '', prompt: '', pVis: false, dVis: false, days: [], viewDays: [], page: 0, pages: 1, skip: 0,
-    month: '', project: null, scope: '', pairCount: 0, pairBills: 0, pairAmtText: '', unknownCount: 0,
+    month: '', project: null, scope: '', pairCount: 0, pairBills: 0, pairAmtText: '', unknownCount: 0, largeInBudget: 0,
     fTab: 'all', fTabs: FTABS, balTip: '', balWarn: false,
     bat: false, sel: [],
     aiVis: false, aiPrompt: '', aiCount: 0, aiReply: '',
@@ -169,6 +170,7 @@ Page({
       pairBills: dec.pairBills,
       pairAmtText: dec.pairAmtText,
       unknownCount: dec.unknownCount,
+      largeInBudget: dec.largeInBudget,
       fTab,
       fTabs,
       sel: validSel,
@@ -179,6 +181,7 @@ Page({
     const fTab = e.currentTarget.dataset.k
     this.setData({ fTab, visBills: filterPreview(this.data.bills, fTab) })
   },
+  goLarge() { this.setData({ fTab: 'large', visBills: filterPreview(this.data.bills, 'large') }) },
   parse() {
     try {
       const parsed = parseImport(this.data.text, this.scope).map(b => S.formatBill(S.applyRuleToBill(b)))

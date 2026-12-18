@@ -30,6 +30,10 @@
       <view class="aitip-t">有 {{unknownCount}} 笔待分类（仅传商户名，不泄隐私）</view>
       <text class="pri lnk" bindtap="openAiCat">AI 补分类 ›</text>
     </view>
+    <view wx:if="{{!project&&largeInBudget}}" class="aitip bet">
+      <view class="aitip-t">有 {{largeInBudget}} 笔大额/房贷（默认已计入本月预算）</view>
+      <text class="pri lnk" bindtap="goLarge">按需调整 ›</text>
+    </view>
     <scroll-view scroll-x class="ftabs">
       <view class="ftrow"><view wx:for="{{fTabs}}" wx:key="0" class="ftab {{fTab===item[0]?'on':''}}" data-k="{{item[0]}}" bindtap="setFTab">{{item[1]}}</view></view>
     </scroll-view>

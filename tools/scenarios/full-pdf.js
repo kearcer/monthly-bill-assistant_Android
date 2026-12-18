@@ -21,10 +21,11 @@ module.exports = async t => {
       '20261212 001757 支付宝 -15.00 148462.68 VALVE CORPORATION J001350689 电子商务 NA|202612122165|VALVE CORPORATION',
       '20261209 191846 支付宝 -2.50 148477.68 周溪溪 I214437786 电子商务 NA|202612092134|周溪溪',
       '20261208 071357 公积金贷 -5869.62 148480.18 苏州工业园区住房公积金管理中心 1729212994 银行柜面 园区公积金贷款批扣',
-      '20261207 105351 退货 +773.00 154349.80 猫眼现场 G060634457 电子商务 26rwtjylbD0151865780',
-      '20261206 124350 消费 -773.00 153576.80 猫眼现场 E104671122 电子商务 猫眼现场',
-      '20261205 100604 转存 +12445.94 154349.80 安德普翰人力资源服务（上海）有限 E057766936 超级网银 L12796562工资:徕卡显微系统科技（苏州）有限公司',
-      '20261204 091933 公积金 +5217.84 141903.86 中国农业银行代理待发工资款项－公 2078410506 银行柜面 公积金委提'
+      '20261207 205144 微信支付 -9873.00 154349.80 王虎 I226592534 电子商务 NA2026101924171916889752410100502扫二维码付款',
+      '20261207 105351 退货 +773.00 164222.80 猫眼现场 G060634457 电子商务 26rwtjylbD0151865780',
+      '20261206 124350 消费 -773.00 163449.80 猫眼现场 E104671122 电子商务 猫眼现场',
+      '20261205 100604 转存 +12445.94 164222.80 安德普翰人力资源服务（上海）有限 E057766936 超级网银 L12796562工资:徕卡显微系统科技（苏州）有限公司',
+      '20261204 091933 公积金 +5217.84 151776.86 中国农业银行代理待发工资款项－公 2078410506 银行柜面 公积金委提'
     ].join('\n'),
     pages: []
   })
@@ -36,7 +37,7 @@ module.exports = async t => {
   await t.shot('full-01-pdf-preview')
 
   const txt1 = await call(`document.querySelector('.pg-import').innerText`)
-  if (!txt1.includes('余额逐笔校验通过') || !txt1.includes('饿了么') || !txt1.includes('Steam') || !txt1.includes('公积金贷款') || !txt1.includes('检测到 1 组原路退单')) {
+  if (!txt1.includes('余额逐笔校验通过') || !txt1.includes('饿了么') || !txt1.includes('Steam') || !txt1.includes('公积金贷款') || !txt1.includes('王虎') || txt1.includes('1688') || !txt1.includes('默认已计入本月预算') || !txt1.includes('检测到 1 组原路退单')) {
     throw new Error('PDF preview missing expected items: ' + txt1)
   }
 
@@ -77,6 +78,6 @@ module.exports = async t => {
   await t.eval(`window.__wxOnExternalPdf(${JSON.stringify(payload)})`)
   await t.sleep(600)
   const dupTxt = await call(`document.querySelector('.pg-import')?.innerText || ''`)
-  if (!dupTxt.includes('已自动跳过 7 笔重复账单')) throw new Error('SerialNo dedup failed: ' + dupTxt)
+  if (!dupTxt.includes('已自动跳过 8 笔重复账单')) throw new Error('SerialNo dedup failed: ' + dupTxt)
   console.log('full-pdf ALL PASSED, errors:', JSON.stringify(await call('window.__wxErrors||[]')))
 }
