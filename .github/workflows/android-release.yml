@@ -1,0 +1,205 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'AndroidManifest.xml'
+      - 'miniprogram/**'
+      - 'www_src/**'
+      - 'tools/build-www.js'
+      - 'src/**'
+      - 'res/**'
+      - 'scripts/**'
+      - '.github/workflows/android-release.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: '可选版本号（例如 1.1.0；留空则自动生成 1.0.<序号>）'
+        required: false
+        default: ''
+      release_notes:
+        description: '可选发布说明（留空则使用最近一次提交信息）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-bill-android-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile mini program sources to WebView assets
+        run: |
+          node tools/build-www.js
+          node --check assets/www/runtime.js
+          node --check assets/www/bundle.js
+
+      - name: Compute version and patch AndroidManifest
+        id: ver
+        env:
+          INPUT_VER: ${{ github.event.inputs.version_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          VERSION_CODE="${RUN_NUM}"
+          if [ -n "$INPUT_VER" ]; then
+            VERSION_NAME="${INPUT_VER#v}"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            VERSION_NAME="${REF_NAME#v}"
+          else
+            PATCH=$((RUN_NUM - 1))
+            VERSION_NAME="1.0.${PATCH}"
+          fi
+          TAG_NAME="v${VERSION_NAME}"
+
+          python3 - "$VERSION_CODE" "$VERSION_NAME" <<'PY'
+          import re, sys
+          code, name = sys.argv[1], sys.argv[2]
+          with open("AndroidManifest.xml", "r", encoding="utf-8") as f:
+              m = f.read()
+          m = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{code}"', m)
+          m = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{name}"', m)
+          with open("AndroidManifest.xml", "w", encoding="utf-8") as f:
+              f.write(m)
+          PY
+
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Building 月度账单助手 ${TAG_NAME} (versionCode=${VERSION_CODE})"
+
+      - name: Build & sign Android APK
+        id: build
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || 'monthlybill2026' }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'monthlybill' }}
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT_DIR="$(ls -d "$SDK"/build-tools/* | sort -V | tail -n 1)"
+          PLATFORM_JAR="$(ls "$SDK"/platforms/android-*/android.jar | sort -V | tail -n 1)"
+          echo "Using build-tools: $BT_DIR"
+          echo "Using platform jar: $PLATFORM_JAR"
+
+          rm -rf build dist
+          mkdir -p build/gen build/classes build/dex dist keystore
+
+          "$BT_DIR/aapt2" compile --dir res -o build/res.zip
+          "$BT_DIR/aapt2" link \
+            -I "$PLATFORM_JAR" \
+            --manifest AndroidManifest.xml \
+            -A assets \
+            --java build/gen \
+            -o build/unsigned.apk \
+            build/res.zip \
+            --auto-add-overlay
+
+          find src build/gen -name '*.java' > build/sources.txt
+          javac -source 8 -target 8 -encoding UTF-8 -Xlint:-options \
+            -classpath "$PLATFORM_JAR" -d build/classes @build/sources.txt
+
+          find build/classes -name '*.class' > build/classes.txt
+          "$BT_DIR/d8" --lib "$PLATFORM_JAR" --min-api 24 --output build/dex $(cat build/classes.txt)
+
+          python3 -c 'import zipfile
+          with zipfile.ZipFile("build/unsigned.apk", "a", compression=zipfile.ZIP_DEFLATED) as zf:
+              zf.write("build/dex/classes.dex", "classes.dex")'
+
+          "$BT_DIR/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
+
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > keystore/monthly-bill.jks
+            echo "signed_with_secret=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 not set; generating an ephemeral signing key. Configure ANDROID_KEYSTORE_BASE64 in repo Secrets so future releases can overwrite-install without uninstalling."
+            keytool -genkeypair -noprompt \
+              -keystore keystore/monthly-bill.jks \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KS_PASS" \
+              -keypass "$KS_PASS" \
+              -dname "CN=MonthlyBill, OU=Personal, O=Kearcer, L=CN, ST=CN, C=CN"
+            echo "signed_with_secret=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          "$BT_DIR/apksigner" sign \
+            --ks keystore/monthly-bill.jks \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KS_PASS" \
+            --out dist/monthly-bill-assistant.apk \
+            build/aligned.apk
+
+          "$BT_DIR/apksigner" verify --print-certs dist/monthly-bill-assistant.apk
+          ls -lh dist/monthly-bill-assistant.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: monthly-bill-assistant-${{ steps.ver.outputs.tag_name }}
+          path: dist/monthly-bill-assistant.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.ver.outputs.tag_name }}
+          VERSION_CODE: ${{ steps.ver.outputs.version_code }}
+          CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+          SIGNED_WITH_SECRET: ${{ steps.build.outputs.signed_with_secret }}
+        run: |
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          NOTES="${CUSTOM_NOTES:-$COMMIT_MSG}"
+          cat > build/release-notes.md <<EOF
+          <!-- versionCode:${VERSION_CODE} -->
+          ${NOTES}
+
+          ### 安装说明
+          - 直接下载下方 \`monthly-bill-assistant.apk\` 安装到 Android 手机即可（纯离线，不申请网络权限）。
+          - 兼容原微信小程序导出的全部数据备份（支持剪贴板导入、微信内点开备份 TXT「用其他应用打开」导入、本地文件选择器导入）。
+          EOF
+
+          if [ "$SIGNED_WITH_SECRET" != "true" ]; then
+            cat >> build/release-notes.md <<'EOF'
+
+          > 提示：当前仓库尚未配置 `ANDROID_KEYSTORE_BASE64` Secret，本版本使用临时签名生成。建议在仓库 `Settings → Secrets and variables → Actions` 配置固定签名密钥，以便后续版本直接覆盖安装。
+          EOF
+          fi
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/monthly-bill-assistant.apk --clobber
+            gh release edit "$TAG_NAME" --notes-file build/release-notes.md --latest
+          else
+            gh release create "$TAG_NAME" dist/monthly-bill-assistant.apk \
+              --title "月度账单助手 ${TAG_NAME}" \
+              --notes-file build/release-notes.md \
+              --latest
+          fi

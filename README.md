@@ -57,6 +57,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File E:\workplace\monthly_bill_an
 
 ---
 
+## GitHub Actions 自动构建与发布（CI/CD）
+
+已配置 [.github/workflows/android-release.yml](.github/workflows/android-release.yml)：
+- 每次向 `main` 分支推送代码改动（或推送 `v*` 标签、或在 Actions 页面手动点击 `Run workflow`），都会自动编译小程序资源、打包签名 APK，并发布到 GitHub Releases（附带 `monthly-bill-assistant.apk`）。
+- **配置固定签名（推荐，用于后续新版本直接覆盖安装）**：
+  1. 在本机执行以下命令复制签名密钥 Base64：
+     ```powershell
+     [Convert]::ToBase64String([IO.File]::ReadAllBytes("E:\workplace\monthly_bill_android\keystore\monthly-bill.jks")) | Set-Clipboard
+     ```
+  2. 打开仓库 `Settings → Secrets and variables → Actions → New repository secret`，新增：
+     - `ANDROID_KEYSTORE_BASE64`：粘贴上面的 Base64 字符串
+     - （可选，若改过默认口令）`ANDROID_KEYSTORE_PASS`、`ANDROID_KEY_ALIAS`
+
+---
+
 ## 目录结构
 
 - `miniprogram/`：微信小程序业务源码副本（与原工程隔离）
