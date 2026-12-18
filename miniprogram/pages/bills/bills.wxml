@@ -10,6 +10,6 @@
     <view wx:for="{{bills}}" wx:key="id" class="row" bindtap="op" bindlongpress="op" data-id="{{item.id}}"><template is="billItem" data="{{...item}}"/></view>
     <view wx:if="{{!bills.length}}" class="empty">暂无符合条件的账单</view>
   </view>
-  <view class="tip">点击或长按账单可移动到专项、{{dev?'修改或':''}}删除</view>
+  <view class="tip">点击或长按账单可修改、设不计预算、移入专项或删除</view>
   <view class="float ctr" bindtap="add">＋</view>
 </view>

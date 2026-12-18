@@ -35,7 +35,7 @@ Page({
   },
   chSort(e) { this.setData({ sIdx: Number(e.detail.value) }, () => this.load()) },
   nav(e) { wx.navigateTo({ url: `${e.currentTarget.dataset.url}${this.id}` }) },
-  goEdit(id) { if (this.data.dev) wx.navigateTo({ url: `/pages/edit/edit?id=${encodeURIComponent(id)}` }) },
+  goEdit(id) { wx.navigateTo({ url: `/pages/edit/edit?id=${encodeURIComponent(id)}` }) },
   editBill(e) { this.goEdit(e.currentTarget.dataset.id) },
   expImg(title, msg, okTxt, h, tag, body, fL, fR) {
     if (this.data.busy) return
@@ -106,7 +106,7 @@ Page({
     if (this.data.mg) { const s = new Set(this.data.sel); s.has(id) ? s.delete(id) : s.add(id); return this.setSel([...s]) }
     const b = this.data.bills.find(x => x.id === id)
     if (!b) return S.toast('账单不存在')
-    const acts = [['保存成图片', () => this.shareBill(id)], ...(this.data.dev ? [['修改账单', () => this.goEdit(id)]] : []), ...(b.projectId === this.id ? [['恢复到原来账单', () => this.restore([id])]] : []), ['删除账单', () => this.del([id])]]
+    const acts = [['保存成图片', () => this.shareBill(id)], ['修改账单', () => this.goEdit(id)], ...(b.projectId === this.id ? [['恢复到原来账单', () => this.restore([id])]] : []), ['删除账单', () => this.del([id])]]
     wx.showActionSheet({ itemList: acts.map(a => a[0]), success: r => acts[r.tapIndex][1]() })
   },
   mvBill(e) {

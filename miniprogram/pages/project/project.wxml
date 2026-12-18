@@ -34,7 +34,7 @@
     </view>
   </view>
   <view wx:if="{{mg}}" class="bbar">
-    <view class="bet bh"><view class="flex ops"><text>已选 {{sel.length}} 笔</text><text class="pri lnk" bindtap="selAll">{{sel.length===bills.length?'全不选':'全选'}}</text></view><view class="flex ops"><text wx:if="{{dev&&sel.length===1}}" class="pri lnk" bindtap="bEdit">修改</text><text class="pri lnk" bindtap="togMg">完成</text></view></view>
+    <view class="bet bh"><view class="flex ops"><text>已选 {{sel.length}} 笔</text><text class="pri lnk" bindtap="selAll">{{sel.length===bills.length?'全不选':'全选'}}</text></view><view class="flex ops"><text wx:if="{{sel.length===1}}" class="pri lnk" bindtap="bEdit">修改</text><text class="pri lnk" bindtap="togMg">完成</text></view></view>
     <view class="bgrid g3 bb"><button bindtap="bRestore" disabled="{{!sel.length}}">↩ 还原</button><button bindtap="bMerge" disabled="{{sel.length<2}}">合并</button><button class="err" bindtap="bDel" disabled="{{!sel.length}}">删除</button></view>
   </view>
   <canvas canvas-id="cv" class="cv" style="width:{{cw}}px;height:{{ch}}px"></canvas>

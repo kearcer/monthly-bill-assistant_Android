@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private static final int REQ_SAVE_TEXT = 1001;
     private static final int REQ_PICK_TEXT = 1002;
     private static final int REQ_PERM_STORAGE = 1003;
+    private static final int REQ_PICK_PDF = 1004;
 
     private WebView webView;
     private SharedPreferences prefs;
@@ -57,11 +58,13 @@ public class MainActivity extends Activity {
     private String pendingSaveContent;
     private String pendingSaveCb;
     private String pendingPickCb;
+    private String pendingPdfCb;
     private String pendingImgB64;
     private String pendingImgName;
     private String pendingImgCb;
     private volatile String lastPickedText = "";
     private volatile String pendingExternalImport = "";
+    private volatile String pendingExternalPdf = "";
     private volatile boolean jsReady = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -235,6 +238,42 @@ public class MainActivity extends Activity {
                     }
                 }
             }).start();
+        } else if (requestCode == REQ_PICK_PDF) {
+            final String cb = pendingPdfCb;
+            pendingPdfCb = null;
+            if (cb == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                callbackFail(cb, "cancel");
+                return;
+            }
+            final Uri uri = data.getData();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        String name = queryDisplayName(uri, "statement.pdf");
+                        byte[] bytes = readBytesFromUri(uri);
+                        String payload;
+                        if (isPdfBytes(bytes)) {
+                            payload = PdfTextExtractor.extractStructuredJson(bytes);
+                        } else {
+                            String txt = new String(bytes, "UTF-8");
+                            if (txt.length() > 0 && txt.charAt(0) == '\uFEFF') txt = txt.substring(1);
+                            JSONObject raw = new JSONObject();
+                            raw.put("text", txt);
+                            payload = raw.toString();
+                        }
+                        lastPickedText = payload;
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("name", name);
+                        o.put("hasText", true);
+                        callback(cb, o);
+                    } catch (Exception e) {
+                        callbackFail(cb, String.valueOf(e.getMessage()));
+                    }
+                }
+            }).start();
         }
     }
 
@@ -255,8 +294,26 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* ------------------------------------------------------------------ 外部打开/分享备份文件导入 */
-    private String readTextFromUri(Uri uri) throws Exception {
+    /* ------------------------------------------------------------------ 外部打开/分享备份或 PDF 流水直接导入 */
+    private String queryDisplayName(Uri uri, String fallback) {
+        Cursor c = getContentResolver().query(uri, null, null, null, null);
+        if (c != null) {
+            try {
+                if (c.moveToFirst()) {
+                    int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (i >= 0) {
+                        String n = c.getString(i);
+                        if (n != null && !n.isEmpty()) return n;
+                    }
+                }
+            } finally {
+                c.close();
+            }
+        }
+        return fallback;
+    }
+
+    private byte[] readBytesFromUri(Uri uri) throws Exception {
         InputStream is = getContentResolver().openInputStream(uri);
         if (is == null) throw new Exception("无法读取文件");
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -265,13 +322,25 @@ public class MainActivity extends Activity {
             int n, total = 0;
             while ((n = is.read(buf)) > 0) {
                 total += n;
-                if (total > 20 * 1024 * 1024) throw new Exception("文件过大（超过 20MB）");
+                if (total > 30 * 1024 * 1024) throw new Exception("文件过大（超过 30MB）");
                 bos.write(buf, 0, n);
             }
         } finally {
             is.close();
         }
-        String text = new String(bos.toByteArray(), "UTF-8");
+        return bos.toByteArray();
+    }
+
+    private static boolean isPdfBytes(byte[] b) {
+        if (b == null || b.length < 5) return false;
+        for (int i = 0; i < Math.min(b.length - 4, 1024); i++) {
+            if (b[i] == '%' && b[i + 1] == 'P' && b[i + 2] == 'D' && b[i + 3] == 'F' && b[i + 4] == '-') return true;
+        }
+        return false;
+    }
+
+    private String readTextFromUri(Uri uri) throws Exception {
+        String text = new String(readBytesFromUri(uri), "UTF-8");
         if (text.length() > 0 && text.charAt(0) == '\uFEFF') text = text.substring(1);
         return text;
     }
@@ -283,14 +352,14 @@ public class MainActivity extends Activity {
             final Uri uri = intent.getData();
             if (uri == null) return;
             intent.setData(null);
-            loadExternalBackupUri(uri);
+            loadExternalUri(uri);
         } else if (Intent.ACTION_SEND.equals(action)) {
             Uri stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             String extraText = intent.getStringExtra(Intent.EXTRA_TEXT);
             intent.removeExtra(Intent.EXTRA_STREAM);
             intent.removeExtra(Intent.EXTRA_TEXT);
             if (stream != null) {
-                loadExternalBackupUri(stream);
+                loadExternalUri(stream);
             } else if (extraText != null && !extraText.trim().isEmpty()) {
                 pendingExternalImport = extraText;
                 notifyExternalImportIfReady();
@@ -298,21 +367,28 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void loadExternalBackupUri(final Uri uri) {
+    private void loadExternalUri(final Uri uri) {
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    String text = readTextFromUri(uri);
-                    if (text != null && !text.trim().isEmpty()) {
-                        pendingExternalImport = text;
+                    byte[] bytes = readBytesFromUri(uri);
+                    if (isPdfBytes(bytes)) {
+                        pendingExternalPdf = PdfTextExtractor.extractStructuredJson(bytes);
                         notifyExternalImportIfReady();
+                    } else {
+                        String text = new String(bytes, "UTF-8");
+                        if (text.length() > 0 && text.charAt(0) == '\uFEFF') text = text.substring(1);
+                        if (!text.trim().isEmpty()) {
+                            pendingExternalImport = text;
+                            notifyExternalImportIfReady();
+                        }
                     }
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            Toast.makeText(MainActivity.this, "读取备份文件失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                            Toast.makeText(MainActivity.this, "读取文件失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
                     });
                 }
@@ -321,7 +397,11 @@ public class MainActivity extends Activity {
     }
 
     private void notifyExternalImportIfReady() {
-        if (jsReady && pendingExternalImport != null && !pendingExternalImport.isEmpty()) {
+        if (!jsReady) return;
+        if (pendingExternalPdf != null && !pendingExternalPdf.isEmpty()) {
+            evalJs("window.__wxOnExternalPdf && window.__wxOnExternalPdf()");
+        }
+        if (pendingExternalImport != null && !pendingExternalImport.isEmpty()) {
             evalJs("window.__wxOnExternalImport && window.__wxOnExternalImport()");
         }
     }
@@ -448,6 +528,33 @@ public class MainActivity extends Activity {
             String t = pendingExternalImport;
             pendingExternalImport = "";
             return t != null ? t : "";
+        }
+
+        @JavascriptInterface
+        public String consumeExternalPdf() {
+            String t = pendingExternalPdf;
+            pendingExternalPdf = "";
+            return t != null ? t : "";
+        }
+
+        @JavascriptInterface
+        public void pickPdfFile(final String cbId) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        pendingPdfCb = cbId;
+                        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("application/pdf");
+                        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "text/plain"});
+                        startActivityForResult(i, REQ_PICK_PDF);
+                    } catch (Exception e) {
+                        pendingPdfCb = null;
+                        callbackFail(cbId, String.valueOf(e.getMessage()));
+                    }
+                }
+            });
         }
 
         @JavascriptInterface

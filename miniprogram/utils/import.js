@@ -1,4 +1,4 @@
-const CATS = ['餐饮', '交通', '购物', '居家', '娱乐', '其他']
+const CATS = ['餐饮', '交通', '购物', '居家', '娱乐', '房贷', '转账', '健康', '其他']
 const TYPES = ['支出', '退款', '收入', '不计入']
 const err = m => { throw new Error(m) }
 const ct = v => Math.round(Number(v || 0) * 100)
@@ -46,6 +46,7 @@ function parseImport(text, sc = {}) {
       category: cat,
       note: String(b.note || '').trim().slice(0, 100),
       needsDateConfirmation: b.date.length === 10,
+      ...(b.serialNo ? { serialNo: String(b.serialNo).trim().slice(0, 32) } : {}),
       ...(b.excludeBudget ? { excludeBudget: true } : {}),
       ...(sc.projectId ? { projectId: sc.projectId } : {})
     }]

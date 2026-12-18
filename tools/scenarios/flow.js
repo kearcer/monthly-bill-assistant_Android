@@ -18,7 +18,7 @@ module.exports = async t => {
   await t.sleep(900)
 
   // 3. AI 导入（粘贴 JSON）
-  await t.clickText('AI 导入')
+  await t.clickText('账单导入')
   await t.sleep(300)
   const json = JSON.stringify({ bills: [
     { date: '2026-12-03 08:45:16', merchant: '地铁', amount: 6, type: '支出', category: '交通', note: '通勤' },

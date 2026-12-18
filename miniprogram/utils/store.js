@@ -1,6 +1,16 @@
-const K = ['mba_bills_v1', 'mba_settings_v1', 'mba_security_v1', 'mba_projects_v1', 'mba_trash_v1']
+const K = ['mba_bills_v1', 'mba_settings_v1', 'mba_security_v1', 'mba_projects_v1', 'mba_trash_v1', 'mba_rules_v1']
 const BILL_TYPES = ['支出', '退款', '收入', '不计入']
-const categories = [['餐饮','餐','#ff8a2a'],['交通','行','#3d7cff'],['购物','购','#8855ee'],['居家','家','#20bd7a'],['娱乐','乐','#ef5da8'],['其他','其','#667085']].map(([name, icon, color]) => ({ name, icon, color }))
+const categories = [
+  ['餐饮', '餐', '#ff8a2a'],
+  ['交通', '行', '#3d7cff'],
+  ['购物', '购', '#8855ee'],
+  ['居家', '家', '#20bd7a'],
+  ['娱乐', '乐', '#ef5da8'],
+  ['房贷', '房', '#0ea5e9'],
+  ['转账', '转', '#64748b'],
+  ['健康', '健', '#14b8a6'],
+  ['其他', '其', '#667085']
+].map(([name, icon, color]) => ({ name, icon, color }))
 const catMap = Object.fromEntries(categories.map(c => [c.name, c]))
 const p2 = n => String(n).padStart(2, '0'), uid = () => `${Date.now()}_${Math.random().toString(16).slice(2)}`
 const rd = (i, d) => wx.getStorageSync(K[i]) || d, wr = (i, v) => wx.setStorageSync(K[i], v)
@@ -18,6 +28,7 @@ const money = (v, c) => { const s = (ct(v) / 100).toFixed(2); return c ? s.repla
 const today = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
 const nowTime = (d = new Date()) => `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`
 const billKey = b => `${b.date}|${billType(b)}|${ct(b.amount)}`, dayKey = b => `${String(b.date).slice(0, 10)}|${billType(b)}|${ct(b.amount)}`
+const serialKey = b => (b && b.serialNo ? `sn|${b.serialNo}` : '')
 const projectMode = p => p.mode || (p.category ? 'category' : 'linked')
 const formatBill = b => {
   const tp = billType(b)
@@ -66,6 +77,50 @@ function flowText(bills) {
   return parts.join(' · ')
 }
 
+/* ---------------- 商户自动记忆规则 ---------------- */
+function normRuleKey(m) {
+  return String(m || '')
+    .replace(/^(?:支付宝[-—]?消费[-—]?|微信支付[-—]?|美团支付[-—]?|大众点评App|财付通[-—]?|抖音支付[-—]?|多多支付[-—]?)/i, '')
+    .replace(/[\s()（）【】\[\]·\-—_.,，。:：]/g, '')
+    .toLowerCase()
+}
+const getRules = () => rd(5, {})
+const saveRules = r => wr(5, r)
+function findRule(merchant) {
+  const k = normRuleKey(merchant)
+  if (!k) return null
+  const rs = getRules()
+  return rs[k] || null
+}
+function saveRule(merchant, patch) {
+  const k = normRuleKey(merchant)
+  if (!k) return null
+  const rs = getRules()
+  const next = { ...(rs[k] || {}), ...patch, key: k, merchant: String(merchant).trim().slice(0, 40), updatedAt: Date.now() }
+  if (next.category && !catMap[next.category]) delete next.category
+  rs[k] = next
+  saveRules(rs)
+  return next
+}
+function removeRule(key) {
+  const rs = getRules()
+  if (!(key in rs)) return false
+  delete rs[key]
+  saveRules(rs)
+  return true
+}
+function applyRuleToBill(b) {
+  const r = findRule(b.rawMerchant) || findRule(b.merchant)
+  if (!r) return b
+  const out = { ...b }
+  if (r.alias) out.merchant = r.alias
+  if (r.category && catMap[r.category]) out.category = r.category
+  if (typeof r.excludeBudget === 'boolean' && (out.type === '支出' || out.type === '退款')) {
+    out.excludeBudget = r.excludeBudget
+  }
+  return out
+}
+
 const getBills = () => rd(0, []), saveB = v => wr(0, v), getBill = id => getBills().find(b => b.id === id)
 const getTrash = () => rd(4, []), saveT = v => wr(4, v), generalBills = () => getBills().filter(b => !b.projectId), monthBills = m => generalBills().filter(b => String(b.date).slice(0, 7) === m)
 const addBill = b => saveB([{ type: '支出', ...b, id: uid() }, ...getBills()])
@@ -87,7 +142,7 @@ const deleteTrashedBill = id => saveT(getTrash().filter(b => b.id !== id)), clea
 function restoreBill(id) {
   const tr = getTrash(), b = tr.find(x => x.id === id)
   if (!b) return no('账单不存在')
-  if (getBills().some(x => billKey(x) === billKey(b))) return no('账单已存在，建议直接删除')
+  if (getBills().some(x => (b.serialNo && x.serialNo ? x.serialNo === b.serialNo : billKey(x) === billKey(b)))) return no('账单已存在，建议直接删除')
   const { deletedAt, mergedInto, ...rest } = b
   saveB([rest, ...getBills()]); saveT(tr.filter(x => x.id !== id)); return { ok: true }
 }
@@ -95,7 +150,7 @@ function linkBillToProject(billId, projectId) {
   const bs = getBills(), i = bs.findIndex(b => b.id === billId), b = bs[i]
   if (!b) return no('账单不存在')
   if (b.projectId === projectId) return no('已导入过该账单')
-  if (bs.some(x => x.projectId === projectId && billKey(x) === billKey(b))) return no('交易时间与金额重复')
+  if (bs.some(x => x.projectId === projectId && (b.serialNo && x.serialNo ? x.serialNo === b.serialNo : billKey(x) === billKey(b)))) return no('交易时间与金额重复')
   if (b.projectId) return no('已关联到其他专项')
   bs[i] = { ...b, projectId }; saveB(bs); return { ok: true }
 }
@@ -177,11 +232,12 @@ function projectSummary(p) {
 }
 const getSettings = () => ({ budget: 8000, developerMode: false, ...rd(1, {}) }), saveSettings = v => wr(1, { ...getSettings(), ...v })
 const getCurrentMonth = () => getSettings().currentMonth || today().slice(0, 7), saveCurrentMonth = currentMonth => saveSettings({ currentMonth })
-const exportAllData = () => ({ app: 'monthly-bill-assistant', version: 1, exportedAt: new Date().toISOString(), bills: getBills(), trash: getTrash(), projects: getProjects(), settings: getSettings(), security: wx.getStorageSync(K[2]) || null })
+const exportAllData = () => ({ app: 'monthly-bill-assistant', version: 1, exportedAt: new Date().toISOString(), bills: getBills(), trash: getTrash(), projects: getProjects(), settings: getSettings(), rules: getRules(), security: wx.getStorageSync(K[2]) || null })
 function importAllData(d) {
   if (!d || d.app !== 'monthly-bill-assistant' || !Array.isArray(d.bills)) throw new Error('备份文件格式不正确')
   const bills = d.bills.map((b, i) => ({ ...b, id: b.id || `import_${Date.now()}_${i}` })), projects = Array.isArray(d.projects) ? d.projects : []
   saveB(bills); saveT(Array.isArray(d.trash) ? d.trash : []); wr(3, projects); wr(1, d.settings && typeof d.settings === 'object' ? d.settings : { budget: 8000 })
+  saveRules(d.rules && typeof d.rules === 'object' ? d.rules : {})
   d.security ? wr(2, d.security) : wx.removeStorageSync(K[2])
   return { bills: bills.length, projects: projects.length }
 }
@@ -190,4 +246,4 @@ const hasPassword = () => !!wx.getStorageSync(K[2]), setPassword = v => { const 
 const verifyPassword = v => { const s = wx.getStorageSync(K[2]); return !!s && s.digest === hash(v, s.salt) }
 const ensureSeedData = () => { if (wx.getStorageSync(K[1]) === '') saveSettings({ budget: 8000 }) }
 
-module.exports = { BILL_TYPES, categories, catMap, billType, isInc, isRefund, isIgnored, amountText, money, today, nowTime, billKey, dayKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }
+module.exports = { BILL_TYPES, categories, catMap, billType, isInc, isRefund, isIgnored, amountText, money, today, nowTime, billKey, dayKey, serialKey, projectMode, formatBill, shiftMonth, toast, confirm, alert, pickTxt, withMonth, budgetMeta, flowText, normRuleKey, getRules, saveRules, findRule, saveRule, removeRule, applyRuleToBill, getBill, getBills, generalBills, getTrash, addBill, addBills, removeBill, removeBills, updateBill, deleteTrashedBill, clearTrash, restoreBill, trashAllBills, linkBillToProject, unlinkBillsFromProject, mergeBills, getProjects, getProject, addProject, updateProject, removeProject, projectSummary, getSettings, saveSettings, getCurrentMonth, saveCurrentMonth, exportAllData, importAllData, hasPassword, setPassword, verifyPassword, summarize, monthBills, ensureSeedData }

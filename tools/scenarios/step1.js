@@ -19,7 +19,7 @@ module.exports = async t => {
   await t.click('.wx-nav-back'); await t.sleep(250)
 
   // 3. 进入 AI 导入，贴入包含工资/公积金/房贷(不计预算)/装修大额/日常消费/3组原路退单(含盒马7笔拆分退款)的真实样本
-  await t.clickText('AI 导入'); await t.sleep(300)
+  await t.clickText('账单导入'); await t.sleep(300)
   const sample = {
     bills: [
       { date: '2026-12-03 10:06:12', merchant: '安德普翰工资', amount: 12445.94, type: '收入', category: '其他', note: '工资' },

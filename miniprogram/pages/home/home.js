@@ -1,6 +1,6 @@
 const S = require('../../utils/store')
 const DEF = { summary: true, actions: true, categories: false, trend: false, recent: true }
-const ACTS = [['↥', 'AI 导入', 'c1', '/pages/import/import?month=$m'], ['＋', '手动记账', 'c2', '/pages/edit/edit?month=$m'], ['专', '自定义账单', 'c3', '/pages/projects/projects'], ['◔', '统计分析', 'c4', '/pages/analysis/analysis', 1]]
+const ACTS = [['↥', '账单导入', 'c1', '/pages/import/import?month=$m'], ['＋', '手动记账', 'c2', '/pages/edit/edit?month=$m'], ['专', '自定义账单', 'c3', '/pages/projects/projects'], ['◔', '统计分析', 'c4', '/pages/analysis/analysis', 1]]
 
 Page(S.withMonth({
   data: { month: S.getCurrentMonth(), mLabel: '', cats: [], recent: [], bars: [], selBar: '', sec: DEF, acts: ACTS, trendScope: 'daily', flowLine: '', incTxt: '', balTxt: '', balNeg: false, exTxt: '', refTxt: '' },

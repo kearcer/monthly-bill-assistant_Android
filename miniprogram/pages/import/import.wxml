@@ -1,26 +1,50 @@
 <import src="/templates.wxml"/>
-<view class="page pt">
-  <view class="muted intro">把{{scope}}的账单截图或银行流水 PDF 连同提示词交给外部 AI，再粘贴返回的 JSON 到这里。</view>
-  <view class="bgrid"><button class="btn-s" bindtap="copyP">一键复制提示词</button><button bindtap="toggleP">查看完整提示词</button></view>
-  <view wx:if="{{!bills.length}}" class="card panel">
-    <textarea class="jbox" value="{{text}}" bindinput="onTxt" placeholder="粘贴 AI 返回的 JSON；长文本可用 TXT 导入" maxlength="200000" />
-    <view class="sub">当前约 {{len}} 字 · 截断时请保存 UTF-8 TXT 导入</view>
-    <view class="bgrid g3"><button bindtap="paste">粘贴</button><button bindtap="importTxt">导入TXT</button><button class="btn-p" bindtap="parse">解析预览</button></view>
+<view class="page pt {{bat?'padb':''}}">
+  <view wx:if="{{!bills.length}}">
+    <view class="card panel pdfcard">
+      <view class="st">离线直导银行流水 PDF（推荐）</view>
+      <view class="sub pdfsub">纯本机离线解析农行活期交易明细 PDF，数据不出手机；自动逐笔余额校验、日志号精准去重、识别常见品牌与原路退单。</view>
+      <button class="btn-p pdfbtn" bindtap="importPdf">选择农行流水 PDF 直接解析</button>
+    </view>
+    <view class="card panel">
+      <view class="st">AI 文本导入（截图/其他银行）</view>
+      <view class="sub pdfsub">把{{scope}}的账单截图或文本连同提示词交给外部 AI，再粘贴返回的 JSON。</view>
+      <view class="bgrid"><button class="btn-s" bindtap="copyP">一键复制提示词</button><button bindtap="toggleP">查看完整提示词</button></view>
+      <textarea class="jbox mtbox" value="{{text}}" bindinput="onTxt" placeholder="粘贴 AI 返回的 JSON；长文本可用 TXT 导入" maxlength="200000" />
+      <view class="sub">当前约 {{len}} 字 · 截断时请保存 UTF-8 TXT 导入</view>
+      <view class="bgrid g3"><button bindtap="paste">粘贴</button><button bindtap="importTxt">导入TXT</button><button class="btn-p" bindtap="parse">解析预览</button></view>
+    </view>
   </view>
   <view wx:else class="card panel">
-    <view class="mb"><view class="st">待导入 {{bills.length}} 笔</view><view class="sub">{{stat}}</view></view>
+    <view class="bet mb">
+      <view><view class="st">待导入 {{bills.length}} 笔</view><view class="sub">{{stat}}</view></view>
+      <text class="pri lnk" bindtap="togBat">{{bat?'退出批量':'批量选择'}}</text>
+    </view>
+    <view wx:if="{{balTip}}" class="{{balWarn?'wtip':'dtip'}}">{{balTip}}</view>
     <view wx:if="{{skip}}" class="dtip">已自动跳过 {{skip}} 笔重复账单</view>
     <view wx:if="{{pairCount}}" class="ptip">
       <view class="ptip-t">检测到 {{pairCount}} 组原路退单（共 {{pairBills}} 笔，抵消 ¥{{pairAmtText}}）</view>
       <view class="bgrid ptip-b"><button size="mini" class="btn-s" bindtap="dropPairs">一键移除退单</button><button size="mini" bindtap="ignorePairs">标为不计入</button></view>
     </view>
+    <view wx:if="{{unknownCount}}" class="aitip bet">
+      <view class="aitip-t">有 {{unknownCount}} 笔待分类（仅传商户名，不泄隐私）</view>
+      <text class="pri lnk" bindtap="openAiCat">AI 补分类 ›</text>
+    </view>
     <scroll-view scroll-x class="ftabs">
       <view class="ftrow"><view wx:for="{{fTabs}}" wx:key="0" class="ftab {{fTab===item[0]?'on':''}}" data-k="{{item[0]}}" bindtap="setFTab">{{item[1]}}</view></view>
     </scroll-view>
-    <view class="sub pnote">点击账单可改类型、设为不计入预算或归入专项</view>
-    <view wx:for="{{visBills}}" wx:key="oi" class="row" data-index="{{item.oi}}" bindtap="opItem"><template is="billItem" data="{{...item}}"/><view class="err dx" catchtap="remove" data-index="{{item.oi}}">×</view></view>
+    <view class="sub pnote">{{bat?'点击勾选账单进行批量修改':'点击账单可改分类/简称（自动记住规则）、改类型、设不计预算或归入专项'}}</view>
+    <view wx:for="{{visBills}}" wx:key="oi" class="row {{item.on?'rsel':''}}" data-index="{{item.oi}}" bindtap="opItem">
+      <view wx:if="{{bat}}" class="sdot ctr">{{item.on?'✓':''}}</view>
+      <template is="billItem" data="{{...item}}"/>
+      <view wx:if="{{!bat}}" class="err dx" catchtap="remove" data-index="{{item.oi}}">×</view>
+    </view>
     <view wx:if="{{!visBills.length}}" class="empty">当前筛选下暂无账单</view>
-    <view class="bgrid"><button bindtap="reset">重新粘贴</button><button class="btn-p" bindtap="save">确认导入</button></view>
+    <view class="bgrid"><button bindtap="reset">重新选择</button><button class="btn-p" bindtap="save">确认导入</button></view>
+  </view>
+  <view wx:if="{{bat}}" class="bbar">
+    <view class="bet bh"><view class="flex ops"><text>已选 {{sel.length}} 笔</text><text class="pri lnk" bindtap="selVisAll">全选当前</text></view><text class="pri lnk" bindtap="togBat">完成</text></view>
+    <view class="bacts"><button size="mini" bindtap="batCat" disabled="{{!sel.length}}">改分类</button><button size="mini" bindtap="batExBudget" disabled="{{!sel.length}}">不计预算</button><button size="mini" wx:if="{{!project}}" bindtap="batProj" disabled="{{!sel.length}}">归专项</button><button size="mini" class="err" bindtap="batDel" disabled="{{!sel.length}}">移除</button></view>
   </view>
   <view wx:if="{{dVis}}" class="mask ctr cmask" catchtouchmove="noop">
     <view class="dlg">
@@ -30,6 +54,23 @@
       <scroll-view scroll-y class="clst"><checkbox-group wx:for="{{viewDays}}" wx:key="si" data-index="{{item.ci}}" bindchange="togDay"><label class="row"><checkbox value="1" checked="{{item.ok}}" color="#1677ff" /><view class="main"><view>{{item.merchant}} · {{item.amountText}} <text wx:if="{{item.dup}}" class="tag warn">疑似重复</text></view><view class="sub">{{item.date}} · {{item.category}}</view></view></label></checkbox-group></scroll-view>
       <view wx:if="{{pages>1}}" class="pg"><button size="mini" data-step="-1" bindtap="stepPage">上一页</button><text>{{page+1}}/{{pages}}</text><button size="mini" data-step="1" bindtap="stepPage">下一页</button></view>
       <view class="bgrid g3"><button data-skip="1" bindtap="applyDays">全部跳过</button><button bindtap="applyDays">导入已选</button><button class="btn-p" bindtap="importAllDays">全部导入</button></view>
+    </view>
+  </view>
+  <view wx:if="{{aiVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeAiCat">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">AI 脱敏补全未知分类</view>
+      <view class="sub">共提取 {{aiCount}} 个陌生商户名（零金额/日期/卡号），复制给任意 AI 后把返回的 JSON 粘回即可，并会自动记住规则。</view>
+      <view class="bgrid"><button class="btn-s" bindtap="copyAiCat">复制脱敏清单</button><button bindtap="pasteAiReply">粘贴 AI 回复</button></view>
+      <textarea class="jbox mtbox smbox" value="{{aiReply}}" bindinput="onAiReply" placeholder='粘贴 AI 返回的 JSON，例如 {"周溪溪":{"category":"交通","alias":"通勤停车"}}' maxlength="50000" />
+      <view class="bgrid"><button bindtap="closeAiCat">关闭</button><button class="btn-p" bindtap="applyAiCat">应用并记住</button></view>
+    </view>
+  </view>
+  <view wx:if="{{renVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeRen">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">修改商户简称</view>
+      <view class="sub">原商户：{{renOrig}}（保存后同步本批同名记录并永久记住）</view>
+      <view class="rbox"><input value="{{renVal}}" placeholder="输入易读简称" bindinput="onRenIn" maxlength="40" /></view>
+      <view class="bgrid"><button bindtap="closeRen">取消</button><button class="btn-p" bindtap="saveRen">保存并记住</button></view>
     </view>
   </view>
   <view wx:if="{{pVis}}" class="mask ctr" catchtouchmove="noop" bindtap="toggleP">

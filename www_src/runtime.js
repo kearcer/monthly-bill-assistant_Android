@@ -563,6 +563,20 @@
         inp.click()
       }
     },
+    choosePdfFile: function (o) {
+      var handle = function (r) {
+        if (!r || !r.ok) return fail(o, 'choosePdfFile:fail ' + ((r && r.error) || 'cancel'))
+        var payload = (r.hasText && NB && NB.consumePickedText) ? NB.consumePickedText() : (r.text || '')
+        o.success && o.success({ errMsg: 'choosePdfFile:ok', name: r.name || 'statement.pdf', data: payload })
+        o.complete && o.complete()
+      }
+      if (NB && NB.pickPdfFile) NB.pickPdfFile(newCb(handle))
+      else {
+        var inp = doc.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,.txt'
+        inp.onchange = function () { var f = inp.files[0]; if (!f) return handle({ ok: false }); var rd = new FileReader(); rd.onload = function () { handle({ ok: true, name: f.name, text: JSON.stringify({ text: rd.result }) }) }; rd.readAsText(f) }
+        inp.click()
+      }
+    },
     shareFileMessage: function (o) {
       var name = String(o.filePath || '').split('/').pop() || 'backup.txt'
       var text = vfs[o.filePath] || ''
@@ -622,12 +636,21 @@
     return false
   }
 
-  /* ===================================================================== 外部打开/分享备份文件直接导入 */
-  var pendingExtText = ''
+  /* ===================================================================== 外部打开/分享备份或 PDF 流水直接导入 */
+  var pendingExtText = '', pendingExtPdf = ''
   function maybeHandleExternalImport() {
-    if (!pendingExtText) return
     var S = moduleCache['utils/store'] && moduleCache['utils/store'].exports
     if (!S) return
+    if (pendingExtPdf) {
+      if (S.hasPassword() && !(appInst && appInst.globalData && appInst.globalData.unlocked)) return
+      if (!S.hasPassword()) return // 首次使用先设密码再进入导入
+      var pdfPayload = pendingExtPdf
+      pendingExtPdf = ''
+      appInst.globalData.pendingPdfPayload = pdfPayload
+      navigateTo({ url: '/pages/import/import?extPdf=1' })
+      return
+    }
+    if (!pendingExtText) return
     // 已设置密码但尚未解锁时，等解锁后再弹出导入确认
     if (S.hasPassword() && !(appInst && appInst.globalData && appInst.globalData.unlocked)) return
     var raw = pendingExtText
@@ -664,6 +687,12 @@
     var t = typeof overrideText === 'string' ? overrideText : (NB && NB.consumeExternalImport ? NB.consumeExternalImport() : '')
     if (!t || !String(t).trim()) return
     pendingExtText = String(t)
+    maybeHandleExternalImport()
+  }
+  window.__wxOnExternalPdf = function (overrideJson) {
+    var t = typeof overrideJson === 'string' ? overrideJson : (NB && NB.consumeExternalPdf ? NB.consumeExternalPdf() : '')
+    if (!t || !String(t).trim()) return
+    pendingExtPdf = String(t)
     maybeHandleExternalImport()
   }
 

@@ -20,8 +20,7 @@ Page(S.withMonth({
   op(e) {
     const id = e.currentTarget.dataset.id, b = this.data.all.find(x => x.id === id)
     if (!b) return S.toast('账单不存在')
-    const acts = []
-    if (this.data.dev) acts.push(['修改账单', () => wx.navigateTo({ url: `/pages/edit/edit?id=${encodeURIComponent(id)}` })])
+    const acts = [['修改账单', () => wx.navigateTo({ url: `/pages/edit/edit?id=${encodeURIComponent(id)}` })]]
     if (b.type === '支出' || b.type === '退款') {
       acts.push([b.excludeBudget ? '恢复计入月度预算' : '设为不计入月度预算', () => {
         S.updateBill(id, { excludeBudget: !b.excludeBudget })

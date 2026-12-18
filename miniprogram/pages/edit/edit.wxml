@@ -11,6 +11,7 @@
     <view class="field"><text>时间</text><view class="flex tw"><input value="{{tm}}" maxlength="8" placeholder="HH:mm:ss" data-k="tm" bindinput="onF" /><picker mode="time" value="{{tm}}" bindchange="pickTm"><text class="pill tp">选时</text></picker></view></view>
     <view class="field"><text>备注</text><input value="{{note}}" maxlength="100" placeholder="选填，如商品或用途" data-k="note" bindinput="onF" /></view>
     <view wx:if="{{!pid&&(tp==='支出'||tp==='退款')}}" class="field exrow"><view><view>不计入月度预算</view><view class="sub">如房贷、大额转账，不影响日常预算与趋势</view></view><switch color="#1677ff" checked="{{exB}}" bindchange="togExB" /></view>
+    <view class="field exrow"><view><view>记住此商户自动分类</view><view class="sub">后续导入同名商户时自动套用分类与预算设置</view></view><switch color="#1677ff" checked="{{remRule}}" bindchange="togRule" /></view>
   </view>
   <view class="card panel">
     <view class="st">分类 <text wx:if="{{pCat}}" class="sub">（已锁定：{{pCat}}）</text></view>

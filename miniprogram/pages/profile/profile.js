@@ -2,10 +2,26 @@ const S = require('../../utils/store')
 const dump = () => JSON.stringify(S.exportAllData())
 
 Page({
-  data: { tVis: false, trash: [], bkOps: [['复制完整备份', 'expClip'], ['导出备份 TXT', 'expTxt'], ['从剪贴板导入备份', 'impClip'], ['导入备份 TXT', 'impTxt']] },
-  onShow() { const s = S.getSettings(); this.setData({ budget: s.budget, dev: !!s.developerMode, hasPwd: S.hasPassword(), tCnt: S.getTrash().length }) },
+  data: { tVis: false, rVis: false, trash: [], rules: [], rCnt: 0, bkOps: [['复制完整备份', 'expClip'], ['导出备份 TXT', 'expTxt'], ['从剪贴板导入备份', 'impClip'], ['导入备份 TXT', 'impTxt']] },
+  onShow() {
+    const s = S.getSettings(), rCnt = Object.keys(S.getRules()).length
+    this.setData({ budget: s.budget, dev: !!s.developerMode, hasPwd: S.hasPassword(), tCnt: S.getTrash().length, rCnt })
+  },
   noop() {},
   runBk(e) { this[e.currentTarget.dataset.fn]() },
+  syncRules() {
+    const list = Object.values(S.getRules()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(r => {
+      const tags = []
+      if (r.alias) tags.push(`简称:${r.alias}`)
+      if (r.category) tags.push(r.category)
+      if (r.excludeBudget) tags.push('不计预算')
+      return { ...r, desc: tags.join(' · ') || '已记忆' }
+    })
+    this.setData({ rVis: true, rules: list, rCnt: list.length })
+  },
+  closeRules() { this.setData({ rVis: false }) },
+  deleteRule(e) { S.removeRule(e.currentTarget.dataset.key); this.syncRules(); S.toast('已删除规则') },
+  clearRules() { if (this.data.rules.length) S.confirm('清空记忆规则', '清空后不会影响已导入的账单，确认吗？', () => { S.saveRules({}); this.syncRules(); S.toast('已清空') }) },
   syncTrash() { this.setData({ tVis: true, trash: S.getTrash().map(S.formatBill) }); this.onShow() },
   closeTrash() { this.setData({ tVis: false }) },
   saveBudget(e) { const budget = Number(e.detail.value); if (!Number.isFinite(budget) || budget < 0) return S.toast('预算不能为负数'); S.saveSettings({ budget }); this.setData({ budget }); S.toast('预算已保存', 'success') },
