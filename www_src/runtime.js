@@ -591,6 +591,30 @@
       else { var bin = atob(b64FromDataUrl(data)), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); downloadBlob(name, new Blob([arr], { type: 'image/png' })); o.success && o.success({ errMsg: 'saveImageToPhotosAlbum:ok' }) }
     },
     openSetting: function (o) { if (NB) NB.openAppSettings(); o && o.success && o.success({ authSetting: {} }) },
+    appUpdater: {
+      isNative: function () { return !!(NB && NB.checkAppUpdate) },
+      getVersion: function () {
+        if (NB && NB.getAppVersion) {
+          try { return JSON.parse(NB.getAppVersion() || '{}') } catch (e) { /* ignore */ }
+        }
+        return { versionName: '1.0.5', versionCode: 6, nativeVersionName: '1.0.5', nativeVersionCode: 6, hasActivePatch: false }
+      },
+      checkUpdate: function (owner, repo, cb) {
+        if (NB && NB.checkAppUpdate) {
+          NB.checkAppUpdate(String(owner || ''), String(repo || ''), newCb(function (r) { cb && cb(r || { ok: false, error: '无响应' }) }))
+        } else {
+          setTimeout(function () { cb && cb({ ok: false, error: '仅 Android 安装包支持应用内检查更新' }) }, 120)
+        }
+      },
+      startPatch: function (url, ver, code) { if (NB && NB.startWebPatchUpdate) NB.startWebPatchUpdate(String(url || ''), String(ver || ''), Number(code || 0)) },
+      startApk: function (url) { if (NB && NB.startApkUpdate) NB.startApkUpdate(String(url || '')) },
+      reload: function () { if (NB && NB.reloadWebView) NB.reloadWebView(); else location.reload() },
+      clearPatch: function () { return !!(NB && NB.clearWebPatch && NB.clearWebPatch()) },
+      setListeners: function (onProg, onDone) {
+        window.__onUpdateProgress = function (raw) { try { onProg && onProg(typeof raw === 'string' ? JSON.parse(raw) : raw) } catch (e) { /* ignore */ } }
+        window.__onUpdateDone = function (raw) { try { onDone && onDone(typeof raw === 'string' ? JSON.parse(raw) : raw) } catch (e) { /* ignore */ } }
+      }
+    },
     createCanvasContext: function (id, comp) {
       var root = comp && comp.__entry ? comp.__entry.body : doc
       var cv = root.querySelector('canvas[wx-canvas-id="' + id + '"]')

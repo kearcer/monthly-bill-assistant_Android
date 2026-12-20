@@ -1,7 +1,8 @@
 const S = require('../../utils/store')
 
 Page(S.withMonth({
-  data: { month: S.getCurrentMonth(), bills: [], all: [], dev: false, hideIgn: true, ignCnt: 0, cats: ['全部', ...S.categories.map(v => v.name)], cIdx: 0, kw: '', min: '', max: '', stat: '', hasF: false },
+  data: { month: S.getCurrentMonth(), bills: [], all: [], dev: false, hideIgn: true, ignCnt: 0, cats: ['全部', ...S.categories.map(v => v.name)], cIdx: 0, kw: '', min: '', max: '', stat: '', hasF: false, mvVis: false, mvBillId: '', mvProjId: '', mvProjName: '', mvOrig: '', mvName: '', mvMeta: '', mvWasIgn: false, mvType: '支出', mvTypes: S.BILL_TYPES },
+  noop() {},
   onShow() {
     const g = getApp().globalData, st = S.getSettings()
     const patch = { month: S.getCurrentMonth(), dev: !!st.developerMode, hideIgn: st.hideIgnored !== false }
@@ -61,32 +62,62 @@ Page(S.withMonth({
       itemList: ps.map(p => p.name),
       success: res => {
         const p = ps[res.tapIndex]
-        const moveList = extras => {
-          const r = S.linkBillToProject(id, p.id)
-          if (!r.ok) { S.toast(r.message); return this.load() }
-          let extraOk = 0
-          ;(extras || []).forEach(rf => {
-            const rd = String(rf.date).slice(0, 10)
-            const cur = S.getProject(p.id)
-            if (cur && (rd < cur.start || rd > cur.end)) S.updateProject(p.id, { start: rd < cur.start ? rd : cur.start, end: rd > cur.end ? rd : cur.end })
-            if (S.linkBillToProject(rf.id, p.id).ok) extraOk++
-          })
-          S.toast(extraOk ? `已移入专项（含 ${extraOk} 笔关联退款）` : '已移动到专项')
-          this.load()
-        }
-        const refs = S.findRelatedRefunds(b)
-        if (refs.length) {
-          const sum = refs.reduce((s, x) => s + Number(x.amount || 0), 0)
-          return wx.showModal({
-            title: '发现关联退款',
-            content: `检测到同商户 ${refs.length} 笔关联退款（共 +¥${S.money(sum, 1)}），是否一并移入「${p.name}」？`,
-            confirmText: '一并移入',
-            cancelText: '仅移此笔',
-            success: m => moveList(m.confirm ? refs : [])
-          })
-        }
-        moveList([])
+        const wasIgn = b.type === '不计入'
+        const defType = wasIgn ? (/提取|委提/.test(b.merchant) ? '退款' : /工资/.test(b.merchant) ? '收入' : '支出') : b.type
+        this.setData({
+          mvVis: true, mvBillId: id, mvProjId: p.id, mvProjName: p.name,
+          mvOrig: b.merchant, mvName: b.merchant,
+          mvMeta: `${b.date} · ${b.amountText}`,
+          mvWasIgn: wasIgn, mvType: defType
+        })
       }
     })
+  },
+  closeMv() { this.setData({ mvVis: false }) },
+  onMvName(e) { this.setData({ mvName: e.detail.value || '' }) },
+  clrMvName() { this.setData({ mvName: '' }) },
+  pickMvType(e) { this.setData({ mvType: e.currentTarget.dataset.t }) },
+  confirmMv() {
+    const { mvBillId: id, mvProjId: pid, mvProjName: pName, mvOrig, mvName, mvWasIgn, mvType } = this.data
+    const b = S.getBill(id)
+    if (!b) { this.setData({ mvVis: false }); return S.toast('账单不存在') }
+    const newName = mvName.trim() || mvOrig
+    const patch = {}
+    if (newName && newName !== b.merchant) {
+      patch.merchant = newName.slice(0, 40)
+      if (!b.note) patch.note = b.merchant
+    }
+    if (mvWasIgn && mvType && mvType !== b.type) {
+      patch.type = mvType
+      if (mvType === '收入' || mvType === '不计入') patch.excludeBudget = false
+    }
+    if (Object.keys(patch).length) S.updateBill(id, patch)
+    this.setData({ mvVis: false })
+
+    const moveList = extras => {
+      const r = S.linkBillToProject(id, pid)
+      if (!r.ok) { S.toast(r.message); return this.load() }
+      let extraOk = 0
+      ;(extras || []).forEach(rf => {
+        const rd = String(rf.date).slice(0, 10)
+        const cur = S.getProject(pid)
+        if (cur && (rd < cur.start || rd > cur.end)) S.updateProject(pid, { start: rd < cur.start ? rd : cur.start, end: rd > cur.end ? rd : cur.end })
+        if (S.linkBillToProject(rf.id, pid).ok) extraOk++
+      })
+      S.toast(extraOk ? `已移入专项（含 ${extraOk} 笔关联退款）` : '已移动到专项')
+      this.load()
+    }
+    const refs = S.findRelatedRefunds(b)
+    if (refs.length) {
+      const sum = refs.reduce((s, x) => s + Number(x.amount || 0), 0)
+      return wx.showModal({
+        title: '发现关联退款',
+        content: `检测到同商户 ${refs.length} 笔关联退款（共 +¥${S.money(sum, 1)}），是否一并移入「${pName}」？`,
+        confirmText: '一并移入',
+        cancelText: '仅移此笔',
+        success: m => moveList(m.confirm ? refs : [])
+      })
+    }
+    moveList([])
   }
 }))

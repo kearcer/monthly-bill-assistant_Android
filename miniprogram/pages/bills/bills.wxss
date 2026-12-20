@@ -5,3 +5,7 @@
 .sbar{padding:0 8rpx 12rpx;gap:12rpx}.stat{flex:1;margin-top:0}.igntog{font-size:22rpx;font-weight:600;white-space:nowrap}
 .lst{padding:4rpx 24rpx}
 .float{position:fixed;right:36rpx;bottom:150rpx;width:90rpx;height:90rpx;border-radius:50%;background:linear-gradient(135deg,#1677ff,#20c785);color:#fff;font-size:46rpx;box-shadow:0 12rpx 28rpx rgba(22,119,255,.32)}
+.mvm{margin-bottom:14rpx}.mvlbl{font-size:24rpx;color:#475467;margin-bottom:10rpx}
+.mvbox{background:#f6f8fc;border-radius:18rpx;padding:16rpx 20rpx;margin-bottom:18rpx;gap:12rpx}.mvbox input{flex:1;font-size:27rpx}.mvclr{font-size:23rpx;white-space:nowrap}
+.mvtp{margin-bottom:18rpx}.mvpills{display:flex;flex-wrap:wrap;gap:10rpx}
+.mvpill{padding:10rpx 20rpx;border-radius:999rpx;background:#f2f4f7;color:#475467;font-size:23rpx;font-weight:600}.mvpill.on{background:#1677ff;color:#fff}

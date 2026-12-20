@@ -69,14 +69,15 @@ module.exports = async t => {
   await t.clickText('创建'); await t.sleep(600)
   await t.shot('16-project-detail')
 
-  // 7. 从总账选择导入到专项，测试整理与长图渲染
+  // 7. 从总账选择导入到专项（弹出改名确认弹窗），测试改名移入、整理与长图渲染
   await t.clickText('选总账'); await t.sleep(300)
   await t.clickText('导入'); await t.sleep(300)
-  // 若弹出“账单不在阶段内”确认框则点击确定
-  await t.eval(`(()=>{const b=[...document.querySelectorAll('.wx-dlg-btn')].find(x=>x.textContent.trim()==='确定');if(b)b.click()})()`)
-  await t.sleep(400)
+  await t.type('.mvbox input', '装修主材款')
+  await t.clickText('确认移入'); await t.sleep(400)
   await t.clickText('关闭'); await t.sleep(300)
   await t.shot('17-project-with-bill')
+  const pTxt = await call(`document.querySelector('.pg-project')?.innerText || ''`)
+  if (!pTxt.includes('装修主材款')) throw new Error('Pre-move rename did not apply: ' + pTxt)
   await t.clickText('整理'); await t.sleep(250)
   await t.shot('18-project-manage')
   await t.clickText('完成'); await t.sleep(200)

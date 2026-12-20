@@ -1,12 +1,13 @@
 <import src="/templates.wxml"/>
 <view class="page tab-top">
-  <view class="card panel flex prv"><view class="shd ctr">⌾</view><view><view class="st">本地隐私保护</view><view class="sub">账单仅保存在当前手机，离线不联网</view></view></view>
+  <view class="card panel flex prv"><view class="shd ctr">⌾</view><view><view class="st">本地隐私保护</view><view class="sub">账单仅保存在当前手机，仅检查更新时联网</view></view></view>
   <view class="card grp">
     <view class="field"><text>月度预算 (¥)</text><input class="pri" type="digit" confirm-type="done" value="{{budget}}" bindblur="saveBudget" bindconfirm="saveBudget" /></view>
     <view class="field" bindtap="password"><text>{{hasPwd?'修改密码':'设置密码'}}</text><text class="muted">›</text></view>
   </view>
   <view class="card grp"><view wx:for="{{bkOps}}" wx:key="index" class="field" data-fn="{{item[1]}}" bindtap="runBk"><text>{{item[0]}}</text><text class="muted">›</text></view></view>
   <view class="card grp">
+    <view class="field" bindtap="openUpd"><text>应用更新</text><text class="muted">v{{appVer}}{{hasPatch?' (热补丁)':''}} ›</text></view>
     <view class="field" bindtap="openBugs"><text>记录 Bug / 问题反馈</text><text class="muted">{{bCnt}} 条 ›</text></view>
     <view class="field" bindtap="syncRules"><text>商户自动分类规则</text><text class="muted">{{rCnt}} 条 ›</text></view>
     <view class="field" bindtap="syncTrash"><text>垃圾桶</text><text class="muted">{{tCnt}} 笔 ›</text></view>
@@ -14,6 +15,40 @@
   </view>
   <view class="card grp"><view class="field dev"><view><view>开发者模式</view><view class="sub">开启后在专项列表直接显示快捷修改按钮</view></view><switch color="#1677ff" checked="{{dev}}" bindchange="toggleDev" /></view></view>
   <view class="tip exp">密码用于阻止他人在应用内查看账单，不加密本地缓存。清理数据或换手机前请先导出备份。</view>
+
+  <view wx:if="{{uVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeUpd">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">应用更新</view>
+      <view class="ucard">
+        <view class="bet"><text class="sub">当前版本</text><text class="uver">v{{appVer}}</text></view>
+        <view wx:if="{{hasPatch}}" class="bet urow"><text class="sub">底座 APK v{{nativeVer}} · 已启用热补丁</text><text class="err ulnk" bindtap="rollbackPatch">回退内置版</text></view>
+        <view class="bet urow"><text class="sub">更新源：{{uOwner}}/{{uRepo}}</text><text class="pri ulnk" bindtap="togRepoEdit">{{uEditRepo?'收起':'修改仓库'}}</text></view>
+        <view wx:if="{{uEditRepo}}" class="urepo">
+          <view class="bin"><input value="{{uOwner}}" placeholder="GitHub 用户名" data-k="uOwner" bindinput="onUpdF" /></view>
+          <view class="bin"><input value="{{uRepo}}" placeholder="GitHub 仓库名" data-k="uRepo" bindinput="onUpdF" /></view>
+        </view>
+      </view>
+      <view wx:if="{{uInfo}}" class="ures">
+        <view wx:if="{{uInfo.ok && uInfo.hasUpdate}}">
+          <view class="bet"><text class="ust">发现新版本 {{uInfo.tagName}}</text><text class="tag {{uInfo.canUsePatch?'ok':''}}">{{uInfo.canUsePatch?'轻量热补丁':'完整安装包'}}</text></view>
+          <view class="sub umeta">{{uInfo.modeDesc}}</view>
+          <view wx:if="{{uInfo.notes}}" class="unotes">{{uInfo.notes}}</view>
+        </view>
+        <view wx:elif="{{uInfo.ok}}" class="sub uok">✓ 当前已是最新版本（远端 {{uInfo.tagName || 'v'+appVer}}）</view>
+        <view wx:else class="err uerr">{{uInfo.error}}</view>
+      </view>
+      <view wx:if="{{uBusy}}" class="uprog">
+        <view class="track"><view class="fill" style="width:{{uPct}}%"></view></view>
+        <view class="sub umeta">{{uStatus}}</view>
+      </view>
+      <view class="bgrid">
+        <button bindtap="checkUpd" disabled="{{uChecking||uBusy}}">{{uChecking?'检查中…':'检查更新'}}</button>
+        <button wx:if="{{uInfo&&uInfo.ok&&uInfo.hasUpdate}}" class="btn-p" bindtap="applyUpd" disabled="{{uBusy}}">{{uBusy?'更新中…':(uInfo.canUsePatch?'一键热更新':'下载并安装')}}</button>
+        <button wx:else bindtap="closeUpd" disabled="{{uBusy}}">关闭</button>
+      </view>
+      <view wx:if="{{uInfo&&uInfo.ok&&uInfo.hasUpdate}}" class="ucls"><button bindtap="closeUpd" disabled="{{uBusy}}">暂不更新</button></view>
+    </view>
+  </view>
 
   <view wx:if="{{bVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeBugs">
     <view class="dlg" catchtap="noop">

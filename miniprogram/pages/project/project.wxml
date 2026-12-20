@@ -33,6 +33,22 @@
       <button bindtap="closeSrc">关闭</button>
     </view>
   </view>
+  <view wx:if="{{mvVis}}" class="mask ctr" catchtouchmove="noop" bindtap="closeMv">
+    <view class="dlg" catchtap="noop">
+      <view class="dtitle">移入「{{p.name}}」</view>
+      <view class="sub mvm">{{mvMeta}}</view>
+      <view wx:if="{{mvOor}}" class="sub mvoor">该账单不在当前阶段内，移入后将自动扩展专项起止日期</view>
+      <view class="mvlbl">是否需要修改账单名称？（留空保持原名）</view>
+      <view class="mvbox flex"><input value="{{mvName}}" placeholder="输入新名称（如：全屋定制、窗帘）" maxlength="40" bindinput="onMvName" /><text wx:if="{{mvName}}" class="muted mvclr" bindtap="clrMvName">清空</text></view>
+      <view wx:if="{{mvWasIgn}}" class="mvtp">
+        <view class="mvlbl">此账单当前为「不计入」，移入专项后改为：</view>
+        <view class="mvpills">
+          <view wx:for="{{mvTypes}}" wx:key="*this" class="mvpill {{mvType===item?'on':''}}" data-t="{{item}}" bindtap="pickMvType">{{item}}</view>
+        </view>
+      </view>
+      <view class="bgrid"><button bindtap="closeMv">取消</button><button class="btn-p" bindtap="confirmMv">确认移入</button></view>
+    </view>
+  </view>
   <view wx:if="{{mg}}" class="bbar">
     <view class="bet bh"><view class="flex ops"><text>已选 {{sel.length}} 笔</text><text class="pri lnk" bindtap="selAll">{{sel.length===bills.length?'全不选':'全选'}}</text></view><view class="flex ops"><text wx:if="{{sel.length===1}}" class="pri lnk" bindtap="bEdit">修改</text><text class="pri lnk" bindtap="togMg">完成</text></view></view>
     <view class="bgrid g3 bb"><button bindtap="bRestore" disabled="{{!sel.length}}">↩ 还原</button><button bindtap="bMerge" disabled="{{sel.length<2}}">合并</button><button class="err" bindtap="bDel" disabled="{{!sel.length}}">删除</button></view>

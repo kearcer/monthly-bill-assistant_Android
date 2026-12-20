@@ -17,7 +17,7 @@ function paint(ctx, w, h, p, mode, tag, body, fL, fR) {
 }
 
 Page({
-  data: { p: null, dev: false, imp: false, kw: '', cIdx: 0, cats: ['全部', ...S.categories.map(v => v.name)], src: [], vis: [], sorts: SORT_OPTIONS, sIdx: 0, mg: false, sel: [], busy: false, cw: 1, ch: 1 },
+  data: { p: null, dev: false, imp: false, kw: '', cIdx: 0, cats: ['全部', ...S.categories.map(v => v.name)], src: [], vis: [], sorts: SORT_OPTIONS, sIdx: 0, mg: false, sel: [], busy: false, cw: 1, ch: 1, mvVis: false, mvBillId: '', mvOrig: '', mvName: '', mvMeta: '', mvOor: false, mvWasIgn: false, mvType: '支出', mvTypes: S.BILL_TYPES },
   onLoad(q) { this.id = q.id },
   onShow() { this.load() },
   noop() {},
@@ -150,34 +150,60 @@ Page({
   linkSrc(e) {
     const b = this.data.src.find(x => x.id === e.currentTarget.dataset.id)
     if (!b) return S.toast('账单不存在')
+    const wasIgn = b.type === '不计入'
+    const defType = wasIgn ? (/提取|委提/.test(b.merchant) ? '退款' : /工资/.test(b.merchant) ? '收入' : '支出') : b.type
+    this.setData({
+      mvVis: true, mvBillId: b.id, mvOrig: b.merchant, mvName: b.merchant,
+      mvMeta: `${b.date} · ${b.amountText}`, mvOor: !!b.oor,
+      mvWasIgn: wasIgn, mvType: defType
+    })
+  },
+  closeMv() { this.setData({ mvVis: false }) },
+  onMvName(e) { this.setData({ mvName: e.detail.value || '' }) },
+  clrMvName() { this.setData({ mvName: '' }) },
+  pickMvType(e) { this.setData({ mvType: e.currentTarget.dataset.t }) },
+  confirmMv() {
+    const { mvBillId: id, mvOrig, mvName, mvWasIgn, mvType } = this.data
+    const b = S.getBill(id)
+    if (!b) { this.setData({ mvVis: false }); return S.toast('账单不存在') }
+    const newName = mvName.trim() || mvOrig
+    const patch = {}
+    if (newName && newName !== b.merchant) {
+      patch.merchant = newName.slice(0, 40)
+      if (!b.note) patch.note = b.merchant
+    }
+    if (mvWasIgn && mvType && mvType !== b.type) {
+      patch.type = mvType
+      if (mvType === '收入' || mvType === '不计入') patch.excludeBudget = false
+    }
+    if (Object.keys(patch).length) S.updateBill(id, patch)
+    this.setData({ mvVis: false })
+
     const doLink = extras => {
       const linkOne = item => {
         const d = item.date.slice(0, 10), p = S.getProject(this.id)
         if (p && (d < p.start || d > p.end)) S.updateProject(this.id, { start: d < p.start ? d : p.start, end: d > p.end ? d : p.end })
         const r = S.linkBillToProject(item.id, this.id)
-        if (r.ok && p && (p.excludedBillIds || []).includes(item.id)) S.updateProject(this.id, { excludedBillIds: p.excludedBillIds.filter(id => id !== item.id) })
+        if (r.ok && p && (p.excludedBillIds || []).includes(item.id)) S.updateProject(this.id, { excludedBillIds: p.excludedBillIds.filter(x => x !== item.id) })
         return r
       }
-      const r = linkOne(b)
+      const r = linkOne(S.getBill(id) || b)
       let extraOk = 0
       if (r.ok) (extras || []).forEach(rf => { if (linkOne(rf).ok) extraOk++ })
       S.toast(r.ok ? (extraOk ? `已导入专项（含 ${extraOk} 笔关联退款）` : '已导入专项') : r.message)
       this.load(); this.openSrc()
     }
-    const run = () => {
-      const refs = S.findRelatedRefunds(b)
-      if (refs.length) {
-        const sum = refs.reduce((s, x) => s + Number(x.amount || 0), 0)
-        return wx.showModal({
-          title: '发现关联退款',
-          content: `检测到同商户 ${refs.length} 笔关联退款（共 +¥${S.money(sum, 1)}），是否一并导入专项？`,
-          confirmText: '一并导入',
-          cancelText: '仅导此笔',
-          success: m => doLink(m.confirm ? refs : [])
-        })
-      }
-      doLink([])
+    const refs = S.findRelatedRefunds(b)
+    if (refs.length) {
+      const sum = refs.reduce((s, x) => s + Number(x.amount || 0), 0)
+      return wx.showModal({
+        title: '发现关联退款',
+        content: `检测到同商户 ${refs.length} 笔关联退款（共 +¥${S.money(sum, 1)}），是否一并导入专项？`,
+        confirmText: '一并导入',
+        cancelText: '仅导此笔',
+        success: m => doLink(m.confirm ? refs : [])
+      })
     }
-    b.oor ? S.confirm('账单不在阶段内', '导入后将自动扩展专项起止日期？', run) : run()
+    doLink([])
   }
 })

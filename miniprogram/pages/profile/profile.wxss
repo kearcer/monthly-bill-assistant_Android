@@ -7,3 +7,10 @@
 .bin{margin-top:14rpx;background:#f6f8fc;border-radius:14rpx;padding:14rpx 16rpx}.bin input{width:100%;font-size:26rpx}
 .bta{width:100%;height:170rpx;box-sizing:border-box;margin-top:14rpx;background:#f6f8fc;border-radius:14rpx;padding:14rpx 16rpx;font-size:25rpx}
 .bdet{font-size:22rpx;color:#475467;margin-top:6rpx;line-height:1.5;word-break:break-all}
+.ucard{background:#f6f8fc;border-radius:18rpx;padding:18rpx 20rpx;margin-bottom:14rpx}
+.uver{font-size:28rpx;font-weight:700;color:#101828}.urow{margin-top:10rpx;gap:14rpx}.urow>.sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ulnk{font-size:23rpx;font-weight:600;white-space:nowrap;flex-shrink:0}
+.urepo{margin-top:8rpx}
+.ures{background:#fff;border:1rpx solid #eaecf0;border-radius:16rpx;padding:16rpx 18rpx;margin-bottom:14rpx}
+.ust{font-size:27rpx;font-weight:700;color:#101828}.umeta{margin-top:6rpx}.unotes{margin-top:10rpx;font-size:23rpx;color:#475467;line-height:1.55;max-height:200rpx;overflow:auto;white-space:pre-wrap}
+.uok{color:#087443;font-weight:600}.uerr{font-size:24rpx;line-height:1.5}
+.uprog{margin-bottom:14rpx}.ucls{margin-top:12rpx}

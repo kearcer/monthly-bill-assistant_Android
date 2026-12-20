@@ -1,17 +1,56 @@
 const S = require('./store')
 const ct = v => Math.round(Number(v || 0) * 100)
 
-/* ------------------------------------------------------------------ 1. 企业主体名 & 关键词智能识别 */
+/* ------------------------------------------------------------------ 1. 平台/信贷产品 & 企业主体名智能识别 */
+// 金融放款主体 / 信用还款 -> 优先以大众熟悉的平台/产品名展示，原放款公司名保留在备注
+const PLATFORM_CREDIT_RULES = [
+  [/抖音月付|海豚小额贷款|中融小额贷款/i, '抖音月付'],
+  [/美团月付|美团三快小额贷款/i, '美团月付'],
+  [/京东白条|京东金融.*白条|盛际小额贷款/i, '京东白条'],
+  [/微信分付/i, '微信分付'],
+  [/微粒贷|微众银行.*还款/i, '微粒贷'],
+  [/花呗/i, '花呗还款'],
+  [/支付宝信贷业务|支付宝[-—、]?消费[-—]?还款|蚂蚁消费金融|蚂蚁智信|蚂蚁商诚/i, '支付宝花呗/信贷还款']
+]
+
+const SUMMARY_PLATFORM_MAP = [
+  [/抖音/i, '抖音支付', '抖音月付'],
+  [/美团/i, '美团', '美团月付'],
+  [/多多|拼多多/i, '拼多多', '拼多多先用后付'],
+  [/网银在线|京东/i, '京东', '京东白条'],
+  [/支付宝/i, '支付宝', '支付宝花呗/信贷还款'],
+  [/微信|财付通/i, '微信支付', '微信信贷还款']
+]
+
+function detectPlatformCredit(summary, full, rawMerchant) {
+  for (const [re, name] of PLATFORM_CREDIT_RULES) {
+    if (re.test(full)) return name
+  }
+  const isCreditLike = /小额贷款|消费金融|信贷业务|分期还款/i.test(full) || /^还款$/.test(String(rawMerchant || '').trim())
+  if (isCreditLike) {
+    for (const [re, , creditName] of SUMMARY_PLATFORM_MAP) {
+      if (re.test(summary || '') || re.test(full)) return creditName
+    }
+  }
+  return ''
+}
+
 const BRAND_RULES = [
   [/拉扎斯/i, '饿了么', '餐饮'],
   [/金拱门/i, '麦当劳', '餐饮'],
   [/百胜咨询|百胜餐饮/i, '肯德基/必胜客', '餐饮'],
   [/luckin|瑞幸/i, '瑞幸咖啡', '餐饮'],
   [/星巴克/i, '星巴克', '餐饮'],
+  [/汉海信息技术/i, '大众点评', '餐饮'],
+  [/湖南茶悦文化/i, '茶颜悦色', '餐饮'],
+  [/达美乐比萨/i, '达美乐比萨', '餐饮'],
   [/海恩斯莫里斯/i, 'H&M', '购物'],
   [/VALVE\s*CORP/i, 'Steam', '娱乐'],
   [/哈啰普惠|哈啰/i, '哈啰出行', '交通'],
   [/高德打车|高德信息/i, '高德打车', '交通'],
+  [/嘀嘀无限/i, '滴滴出行', '交通'],
+  [/苏州城慧通/i, '苏州城慧通', '交通'],
+  [/顺易通信息科技/i, '顺易通停车', '交通'],
   [/(?:^|[^\d])12306(?:[^\d]|$)|国家铁路/i, '铁路12306', '交通'],
   [/轨道交通/i, '地铁出行', '交通'],
   [/中移动金融|中国移动/i, '中国移动', '居家'],
@@ -21,21 +60,29 @@ const BRAND_RULES = [
   [/北京三快在线/i, '美团', '餐饮'],
   [/山姆会员/i, '山姆会员商店', '购物'],
   [/盒马/i, '盒马鲜生', '购物'],
+  [/上海壹佰米/i, '叮咚买菜', '购物'],
   [/无印良品/i, '无印良品', '购物'],
   [/迪卡侬/i, '迪卡侬', '购物'],
   [/罗森便利/i, '罗森便利店', '购物'],
   [/福满家便利/i, '全家便利店', '购物'],
   [/淘票票/i, '淘票票', '娱乐'],
   [/猫眼/i, '猫眼演出', '娱乐'],
+  [/上海国际主题乐园/i, '上海迪士尼', '娱乐'],
+  [/苏州奥体中心管理/i, '苏州奥体中心', '娱乐'],
+  [/华夏口腔医院/i, '华夏口腔医院', '健康'],
+  [/正雅齿科/i, '正雅齿科', '健康'],
   [/拼多多/i, '拼多多', '购物'],
   [/天猫/i, '天猫', '购物'],
   [/(?:^|[^\d])1688(?:[^\d]|$)/i, '1688', '购物'],
-  [/SUBWAY|赛百味/i, '赛百味', '餐饮']
+  [/SUBWAY|赛百味/i, '赛百味', '餐饮'],
+  [/银联云闪付/i, '云闪付', '其他'],
+  [/退款财付通/i, '财付通退款', '其他'],
+  [/杭州深度求索/i, 'DeepSeek', '其他']
 ]
 
 const CAT_KEYWORDS = [
   ['房贷', /公积金贷|按揭|房贷|房租/i],
-  ['健康', /健身|医院|诊所|药房|药店|体检|口腔|眼科|医疗|卫生院/i],
+  ['健康', /健身|医院|诊所|药房|药店|体检|口腔|眼科|齿科|医疗|卫生院/i],
   ['娱乐', /足浴|汗蒸|浴场|SPA|网吧|电竞|电影|影城|影院|KTV|游戏|演出|游乐|门票|酒吧|桌游|爬来爬去/i],
   ['交通', /停车|乐泊|泊车|打车|滴滴|地铁|公交|铁路|高铁|机票|航空|高速|加油|充电|出行|单车|租车/i],
   ['餐饮', /餐饮|火锅|面馆|烧烤|烤鸭|汤包|面包|烘焙|蛋糕|铜锣烧|咖啡|奶茶|茶饮|水果|食品|饮料|可口可乐|厨房|炒粉|餐厅|饭店|小吃|快餐|美团|和米堂|胡椒|摩提|苏膳坊|茵赫|吴牧斋|美团外卖/i],
@@ -44,20 +91,26 @@ const CAT_KEYWORDS = [
   ['转账', /微信转账|转支|红包|转账/i]
 ]
 
-function cleanRemarkMerchant(remark, counterparty) {
-  let r = String(remark || '').trim()
-  // 去掉农行常见流水号前缀：NA|2026...| / UA1210...| / NB2026...| / UC...|
-  r = r
-    .replace(/^(?:NA|NB|UA|UB|UC|NC)\|[^|]*\|/i, '')
-    .replace(/^(?:NA|NB|UA|UB|UC|NC)[A-Za-z0-9]{12,}/i, '')
+function stripOrderPrefix(text) {
+  return String(text || '')
+    .replace(/^(?:NA|NB|NC|NG|UA|UB|UC|DA|DB|LA)\|[^|]*\|/i, '')
+    .replace(/^(?:NA|NB|NC|NG|UA|UB|UC|DA|DB|LA)[A-Za-z0-9]{12,}/i, '')
     .replace(/^L\d{6,}/, '')
-    .replace(/^(?:支付宝[-—]?消费[-—]?|微信支付[-—]?|美团支付[-—]?|大众点评App|财付通[-—]?|抖音支付[-—]?|多多支付[-—]?)/i, '')
+    .trim()
+}
+
+function cleanRemarkMerchant(remark, counterparty, summary) {
+  let r = stripOrderPrefix(remark)
+    .replace(/^(?:支付宝[-—]?消费[-—]?|微信支付[-—]?|美团支付[-—]?|大众点评App|美团App|财付通[-—](?!\()|抖音支付[-—]?|抖音小程序商家[-—]?|多多支付[-—]?)/i, '')
     .trim()
   const cp = String(counterparty || '')
-    .replace(/^(?:支付宝[-—]?消费[-—]?|微信支付[-—]?|美团支付[-—]?|大众点评App|财付通[-—]?|抖音支付[-—]?|多多支付[-—]?)/i, '')
+    .replace(/^(?:支付宝[-—]?消费[-—]?|微信支付[-—]?|美团支付[-—]?|大众点评App|美团App|财付通[-—](?!\()|抖音支付[-—]?|抖音小程序商家[-—]?|多多支付[-—]?)/i, '')
     .trim()
-  // 附言无有效商户名时回退对手信息
-  if (!r || /^(?:扫二维码付款|微信转账|特约商户|\*{2,}.*|26rwt.*|\d+)$/i.test(r)) {
+  // 附言无有效商户名（或仅写“还款/扫二维码付款/特约商户”）时回退对手信息
+  if (!r || /^(?:扫二维码付款|微信转账|特约商户|还款|\*{2,}.*|26rwt.*|\d+)$/i.test(r)) {
+    if (cp && !/^(?:--|扫二维码付款|特约商户)$/.test(cp)) return cp
+    if (/扫二维码付款/.test(r) || /扫二维码/.test(counterparty || '')) return '微信扫码付款'
+    if (/支付宝/.test(summary || '') && /支付宝[-—]?消费/.test(String(remark || '') + String(counterparty || ''))) return '支付宝消费'
     return cp || r || '未知商户'
   }
   // 附言里出现“工资:xxx”保留完整说明
@@ -71,48 +124,64 @@ function classifyRow(row) {
   const { summary, signedAmount, counterparty, remark, channel } = row
   const isPos = signedAmount > 0
   const amt = Math.abs(signedAmount)
-  const rawMerchant = cleanRemarkMerchant(remark, counterparty)
-  const cleanRemark = String(remark || '')
-    .replace(/^(?:NA|NB|UA|UB|UC|NC)\|[^|]*\|/i, '')
-    .replace(/^(?:NA|NB|UA|UB|UC|NC)[A-Za-z0-9]{12,}/i, '')
-    .replace(/^L\d{6,}/, '')
-    .trim()
+  const rawMerchant = cleanRemarkMerchant(remark, counterparty, summary)
+  const cleanRemark = stripOrderPrefix(remark)
   const full = `${summary} ${counterparty} ${cleanRemark} ${rawMerchant}`
 
-  // 1. 判定收支类型
+  // 1. 判定收支类型（工资、公积金提取、公积金贷款默认标为「不计入」，不计入月度支出与结余，需要统计时可随时移入专项或改类型）
   let type = isPos ? '退款' : '支出'
-  if (isPos) {
-    if (/工资|薪资|奖金|绩效|人力资源/i.test(full)) type = '收入'
-    else if (/公积金|委提|待发工资/i.test(full)) type = '收入'
-    else if (/差旅|报销|补贴|津贴|利息|分红/i.test(full)) type = '收入'
+  if (/公积金贷/i.test(full)) {
+    type = '不计入'
+  } else if (isPos) {
+    if (/工资|薪资|奖金|绩效|人力资源/i.test(full)) type = '不计入'
+    else if (/公积金|委提|待发工资/i.test(full)) type = '不计入'
+    else if (/结息|利息/i.test(summary || '') || /个人活期结息/i.test(full)) type = '收入'
+    else if (/差旅|报销|补贴|津贴|利息|分红|理财赎回|余额宝提现/i.test(full)) type = '收入'
     else if (/转存/i.test(summary) && !/退/i.test(full)) type = '收入'
-    else if (/退货|退款/i.test(full) || /^(?:NB|UC)/i.test(remark || '')) type = '退款'
+    else if (/退货|退款/i.test(full) || /^(?:NB|UC|NG)/i.test(remark || '')) type = '退款'
     else if (/电子商务/i.test(channel || '')) type = '退款'
     else type = '收入'
   }
 
-  // 2. 品牌简称与默认分类
+  // 2. 平台/信贷产品优先命名 + 品牌简称与默认分类
   let merchant = rawMerchant
   let category = '其他'
   let excludeBudget = false
   let note = ''
+  const platformCredit = type === '支出' ? detectPlatformCredit(summary, full, rawMerchant) : ''
 
   if (/公积金贷/i.test(full)) {
     merchant = '公积金贷款'
     category = '房贷'
+    note = cleanRemark && cleanRemark !== merchant ? cleanRemark : '园区公积金贷款批扣'
+  } else if (/结息/i.test(summary || '') || /个人活期结息/i.test(full)) {
+    merchant = '个人活期结息'
+    category = '其他'
+    note = cleanRemark || '活期季度结息'
+  } else if (platformCredit) {
+    merchant = platformCredit
+    category = '转账'
     excludeBudget = true
-    note = cleanRemark && cleanRemark !== merchant ? cleanRemark : '房贷批扣'
+    const origEntity = (rawMerchant && rawMerchant !== platformCredit && rawMerchant !== '还款')
+      ? rawMerchant
+      : (counterparty && counterparty !== platformCredit ? counterparty : '')
+    note = origEntity ? origEntity.slice(0, 60) : '信用还款'
+  } else if (/现支/i.test(summary || '') && (!rawMerchant || rawMerchant === '--')) {
+    merchant = '银行柜面取现'
+    category = '转账'
+    if (type === '支出' && amt >= 1000) excludeBudget = true
+    note = channel || '银行柜面'
   } else if (/^\d{12,22}$/.test(rawMerchant)) {
     const tail = rawMerchant.slice(-4)
     merchant = `${channel ? channel.replace(/银行$/, '') : '银行卡'}转支(尾号${tail})`
     category = '转账'
     if (type === '支出' && amt >= 1000) excludeBudget = true
     note = `对方账号 ${rawMerchant}`
-  } else if (type === '收入' && /公积金/i.test(full)) {
+  } else if (isPos && /公积金|委提|待发工资/i.test(full)) {
     merchant = '公积金提取'
-    category = '其他'
-    note = cleanRemark || ''
-  } else if (type === '收入' && /工资/i.test(full)) {
+    category = '房贷'
+    note = cleanRemark || '公积金委提'
+  } else if (isPos && /工资|薪资|奖金|绩效|人力资源/i.test(full)) {
     merchant = '工资'
     category = '其他'
     note = rawMerchant.replace(/^工资[:：]?/, '').trim()
@@ -120,6 +189,14 @@ function classifyRow(row) {
     merchant = counterparty || '差旅报销'
     category = '交通'
     note = cleanRemark || ''
+  } else if (type === '收入' && /余额宝提现/i.test(full)) {
+    merchant = '余额宝提现'
+    category = '其他'
+    note = counterparty || ''
+  } else if (type === '收入' && /理财赎回/i.test(full)) {
+    merchant = '支付宝理财赎回'
+    category = '其他'
+    note = cleanRemark || counterparty || ''
   } else {
     for (const [re, alias, cat] of BRAND_RULES) {
       if (re.test(full)) { merchant = alias; category = cat; break }
@@ -259,19 +336,27 @@ function parseBucketByCols(frags, cols) {
     cells[target].push(f)
   }
   const date = joinCell(cells[0]).replace(/\s+/g, '')
-  const time = joinCell(cells[1]).replace(/\s+/g, '')
+  let time = joinCell(cells[1]).replace(/\s+/g, '')
   const summary = joinCell(cells[2])
   const amtStr = joinCell(cells[3]).replace(/[,，\s]/g, '')
   const balStr = joinCell(cells[4]).replace(/[,，\s]/g, '')
-  if (!/^20\d{6}$/.test(date) || !/^\d{6}$/.test(time) || !/^[+-]?\d+(?:\.\d{1,2})?$/.test(amtStr)) return null
+  if (!/^20\d{6}$/.test(date) || !/^[+-]?\d+(?:\.\d{1,2})?$/.test(amtStr)) return null
+  const signedAmount = Number(amtStr)
+  if (!/^\d{6}$/.test(time)) {
+    // 农行季度结息行无 6 位交易时间，利息税(+0.00)跳过，正额结息按 000000 保留
+    if (/结息/.test(summary) && Math.abs(signedAmount) > 0) time = '000000'
+    else return null
+  }
+  let serialNo = joinCell(cells[6]).replace(/\s+/g, '')
+  if (/结息/.test(summary) && (!serialNo || /^0+$|^0+1$/.test(serialNo))) serialNo = `INT_${date}`
   return {
     date,
     time,
     summary,
-    signedAmount: Number(amtStr),
+    signedAmount,
     balance: /^\d+(?:\.\d{1,2})?$/.test(balStr) ? Number(balStr) : null,
     counterparty: joinCell(cells[5]),
-    serialNo: joinCell(cells[6]).replace(/\s+/g, ''),
+    serialNo,
     channel: joinCell(cells[7]),
     remark: joinCell(cells[8])
   }
@@ -287,6 +372,7 @@ function parseBucketHeuristic(frags) {
 
 /* ------------------------------------------------------------------ 3. 纯文本兜底解析（支持 OCR / 复制的农行文本） */
 const ROW_START_RE = /^(20\d{6})\s+(\d{6})\s+(\S+)\s+([+-]\d+(?:\.\d{2})?)\s+(\d+(?:\.\d{2})?)(?:\s+(.*))?$/
+const INTEREST_ROW_RE = /^(20\d{6})\s+(结息)\s+([+-]\d+(?:\.\d{2})?)\s+(\d+(?:\.\d{2})?)(?:\s+(.*))?$/
 const CHANNEL_RE = /(电子商务|银行柜面|超级网银|掌上银行|手机银行|网上银行|ATM|POS)/
 const SERIAL_RE = /\b([A-Z]\d{9}|\d{10})\b/
 
@@ -300,9 +386,16 @@ function parseFromPlainText(text) {
     if (m) {
       cur = { date: m[1], time: m[2], summary: m[3], signedAmount: Number(m[4]), balance: Number(m[5]), rest: [m[6] || ''] }
       rawRows.push(cur)
-    } else if (cur) {
-      cur.rest.push(line)
+      continue
     }
+    const im = INTEREST_ROW_RE.exec(line)
+    if (im && Math.abs(Number(im[3])) > 0) {
+      cur = { date: im[1], time: '000000', summary: im[2], signedAmount: Number(im[3]), balance: Number(im[4]), rest: [im[5] || ''], isInterest: true }
+      rawRows.push(cur)
+      continue
+    }
+    if (/^20\d{6}\s+利息税\b/.test(line)) { cur = null; continue }
+    if (cur) cur.rest.push(line)
   }
   return rawRows.map(r => {
     const joined = r.rest.filter(Boolean).join('\n')
@@ -322,6 +415,7 @@ function parseFromPlainText(text) {
     } else {
       counterparty = joined.replace(/\n/g, '').trim()
     }
+    if (r.isInterest && (!serialNo || /^0+$|^0+1$/.test(serialNo))) serialNo = `INT_${r.date}`
     return { date: r.date, time: r.time, summary: r.summary, signedAmount: r.signedAmount, balance: r.balance, counterparty, serialNo, channel, remark }
   })
 }

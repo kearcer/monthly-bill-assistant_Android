@@ -2,20 +2,108 @@ const S = require('../../utils/store')
 const dump = () => JSON.stringify(S.exportAllData())
 const BUG_PAGES = ['账单导入', '账单', '首页', '专项账单', '统计分析', '手动记账', '我的', '其他']
 const BUG_SEVS = ['一般', '严重', '轻微']
+const DEF_OWNER = 'kearcer'
+const DEF_REPO = 'monthly-bill-assistant_Android'
+const fmtBytes = n => (!n || n <= 0 ? '' : n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(2)} MB`)
 
 Page({
   data: {
     tVis: false, rVis: false, bVis: false, bTab: 'add',
+    uVis: false, uEditRepo: false, uOwner: DEF_OWNER, uRepo: DEF_REPO, appVer: '1.0.5', nativeVer: '1.0.5', hasPatch: false,
+    uChecking: false, uBusy: false, uPct: 0, uStatus: '', uInfo: null,
     trash: [], rules: [], bugs: [], rCnt: 0, bCnt: 0,
     bPages: BUG_PAGES, bpIdx: 0, bSevs: BUG_SEVS, bsIdx: 0, bTitle: '', bDetail: '',
     bkOps: [['复制完整备份', 'expClip'], ['导出备份 TXT', 'expTxt'], ['从剪贴板导入备份', 'impClip'], ['导入备份 TXT', 'impTxt']]
   },
   onShow() {
     const s = S.getSettings(), rCnt = Object.keys(S.getRules()).length, bCnt = S.getBugs().length
-    this.setData({ budget: s.budget, dev: !!s.developerMode, hasPwd: S.hasPassword(), tCnt: S.getTrash().length, rCnt, bCnt })
+    const ver = (wx.appUpdater && wx.appUpdater.getVersion) ? wx.appUpdater.getVersion() : { versionName: '1.0.5', nativeVersionName: '1.0.5', hasActivePatch: false }
+    const rep = s.updateRepo || {}
+    this.setData({
+      budget: s.budget, dev: !!s.developerMode, hasPwd: S.hasPassword(), tCnt: S.getTrash().length, rCnt, bCnt,
+      appVer: ver.versionName || '1.0.5', nativeVer: ver.nativeVersionName || ver.versionName || '1.0.5', hasPatch: !!ver.hasActivePatch,
+      uOwner: rep.owner || DEF_OWNER, uRepo: rep.repo || DEF_REPO
+    })
   },
   noop() {},
   runBk(e) { this[e.currentTarget.dataset.fn]() },
+
+  /* ---------------- 应用内升级（支持轻量热补丁 + 完整 APK） ---------------- */
+  openUpd() {
+    if (wx.appUpdater && wx.appUpdater.setListeners) {
+      wx.appUpdater.setListeners(
+        p => {
+          const pct = p && typeof p.percent === 'number' && p.percent >= 0 ? p.percent : 50
+          const dl = p && p.downloaded ? fmtBytes(p.downloaded) : ''
+          const tot = p && p.total > 0 ? ` / ${fmtBytes(p.total)}` : ''
+          this.setData({ uPct: pct, uStatus: `正在下载 ${pct}%${dl ? `（${dl}${tot}）` : ''}` })
+        },
+        res => {
+          this.setData({ uBusy: false })
+          if (res && res.ok) {
+            if (res.message === 'PATCH_APPLIED') {
+              S.toast('热补丁已生效，正在刷新…', 'success')
+              setTimeout(() => wx.appUpdater && wx.appUpdater.reload(), 450)
+            } else {
+              this.setData({ uStatus: '安装包已就绪，请在系统弹窗确认覆盖安装' })
+              S.toast('已唤起系统安装器', 'success')
+            }
+          } else if (res && res.message === 'NEED_INSTALL_PERMISSION') {
+            S.alert('需要安装权限', '请在刚打开的系统设置里开启「允许来自此来源的应用」，返回后再点一次「下载并安装」。')
+          } else {
+            S.alert('更新失败', (res && res.message) || '请检查网络后重试')
+          }
+        }
+      )
+    }
+    this.setData({ uVis: true, uInfo: null, uBusy: false, uPct: 0, uStatus: '' })
+  },
+  closeUpd() { if (!this.data.uBusy) this.setData({ uVis: false }) },
+  togRepoEdit() { this.setData({ uEditRepo: !this.data.uEditRepo }) },
+  onUpdF(e) {
+    const k = e.currentTarget.dataset.k, v = (e.detail.value || '').trim()
+    this.setData({ [k]: v })
+    const owner = k === 'uOwner' ? v : this.data.uOwner, repo = k === 'uRepo' ? v : this.data.uRepo
+    S.saveSettings({ updateRepo: { owner: owner || DEF_OWNER, repo: repo || DEF_REPO } })
+  },
+  checkUpd() {
+    const owner = (this.data.uOwner || DEF_OWNER).trim(), repo = (this.data.uRepo || DEF_REPO).trim()
+    S.saveSettings({ updateRepo: { owner, repo } })
+    this.setData({ uChecking: true, uInfo: null })
+    if (!wx.appUpdater || !wx.appUpdater.checkUpdate) {
+      return this.setData({ uChecking: false, uInfo: { ok: false, error: '当前环境不支持检查更新' } })
+    }
+    wx.appUpdater.checkUpdate(owner, repo, res => {
+      if (res && res.ok) {
+        const sz = res.canUsePatch ? fmtBytes(res.patchSize) : fmtBytes(res.apkSize)
+        res.modeDesc = res.canUsePatch
+          ? `轻量热补丁${sz ? `（约 ${sz}）` : ''}，无需重装，秒级生效`
+          : `完整 APK 安装包${sz ? `（约 ${sz}）` : ''}，下载后直接覆盖安装，账单数据保留`
+      }
+      this.setData({ uChecking: false, uInfo: res || { ok: false, error: '检查更新失败' } })
+    })
+  },
+  applyUpd() {
+    const info = this.data.uInfo
+    if (!info || !info.ok || !info.hasUpdate || !wx.appUpdater) return
+    if (info.canUsePatch && info.patchUrl) {
+      this.setData({ uBusy: true, uPct: 5, uStatus: '正在下载轻量热补丁…' })
+      wx.appUpdater.startPatch(info.patchUrl, info.remoteVersionName || info.tagName, info.remoteVersionCode || 0)
+    } else if (info.apkBrowserUrl) {
+      this.setData({ uBusy: true, uPct: 5, uStatus: '正在下载新版 APK…' })
+      wx.appUpdater.startApk(info.apkBrowserUrl)
+    } else {
+      S.alert('无法更新', '未找到可用的下载地址')
+    }
+  },
+  rollbackPatch() {
+    S.confirm('回退到内置版本', '将清除已安装的热补丁并重载内置页面（账单数据不受影响），确认吗？', () => {
+      if (wx.appUpdater && wx.appUpdater.clearPatch()) {
+        S.toast('已回退，正在重载…', 'success')
+        setTimeout(() => wx.appUpdater.reload(), 400)
+      }
+    })
+  },
 
   /* ---------------- 记录 Bug / 问题反馈 ---------------- */
   openBugs() {

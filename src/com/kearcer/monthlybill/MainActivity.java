@@ -463,7 +463,8 @@ public class MainActivity extends Activity {
                 if (path != null && path.startsWith("/")) path = path.substring(1);
                 if (path == null || path.isEmpty()) path = "www/index.html";
                 try {
-                    InputStream is = getAssets().open(path);
+                    InputStream is = AppUpdater.openPatchedAssetIfPresent(MainActivity.this, path);
+                    if (is == null) is = getAssets().open(path);
                     String mime = mimeOf(path);
                     String enc = (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")) ? "UTF-8" : null;
                     return new WebResourceResponse(mime, enc, is);
@@ -662,6 +663,78 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            return AppUpdater.getInstalledVersion(MainActivity.this).toString();
+        }
+
+        @JavascriptInterface
+        public void checkAppUpdate(final String owner, final String repo, final String cbId) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    JSONObject res = AppUpdater.checkLatestRelease(MainActivity.this, owner, repo);
+                    callback(cbId, res);
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void startWebPatchUpdate(final String patchUrl, final String patchVersion, final int patchCode) {
+            AppUpdater.downloadAndApplyPatch(MainActivity.this, patchUrl, patchVersion, patchCode, new AppUpdater.ProgressCallback() {
+                @Override
+                public void onProgress(int percent, long downloadedBytes, long totalBytes) {
+                    JSONObject o = new JSONObject();
+                    try { o.put("percent", percent); o.put("downloaded", downloadedBytes); o.put("total", totalBytes); } catch (Exception ignored) { }
+                    evalJs("window.__onUpdateProgress && window.__onUpdateProgress(" + JSONObject.quote(o.toString()) + ")");
+                }
+
+                @Override
+                public void onDone(boolean ok, String message) {
+                    JSONObject o = new JSONObject();
+                    try { o.put("ok", ok); o.put("message", message); } catch (Exception ignored) { }
+                    evalJs("window.__onUpdateDone && window.__onUpdateDone(" + JSONObject.quote(o.toString()) + ")");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void startApkUpdate(final String apkUrl) {
+            AppUpdater.downloadAndInstall(MainActivity.this, apkUrl, new AppUpdater.ProgressCallback() {
+                @Override
+                public void onProgress(int percent, long downloadedBytes, long totalBytes) {
+                    JSONObject o = new JSONObject();
+                    try { o.put("percent", percent); o.put("downloaded", downloadedBytes); o.put("total", totalBytes); } catch (Exception ignored) { }
+                    evalJs("window.__onUpdateProgress && window.__onUpdateProgress(" + JSONObject.quote(o.toString()) + ")");
+                }
+
+                @Override
+                public void onDone(boolean ok, String message) {
+                    JSONObject o = new JSONObject();
+                    try { o.put("ok", ok); o.put("message", message); } catch (Exception ignored) { }
+                    evalJs("window.__onUpdateDone && window.__onUpdateDone(" + JSONObject.quote(o.toString()) + ")");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void reloadWebView() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (webView != null) {
+                        webView.clearCache(true);
+                        webView.loadUrl(START_URL);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean clearWebPatch() {
+            return AppUpdater.clearActivePatch(MainActivity.this);
         }
 
         @JavascriptInterface
